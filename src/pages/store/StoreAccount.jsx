@@ -1,3 +1,4 @@
+import LibraryBackdrop from '../../components/LibraryBackdrop.jsx';
 import { useEffect, useState } from 'react';
 import { FaBagShopping, FaBox, FaCoins, FaCreditCard, FaRightToBracket } from 'react-icons/fa6';
 import { Link, useLocation } from 'react-router-dom';
@@ -58,7 +59,8 @@ export default function StoreAccount() {
 
     if (!user)
         return (
-            <main className="grid min-h-screen place-items-center bg-[#090a0d] px-4 pt-24 text-white">
+            <main className="library-detail grid min-h-screen place-items-center px-4 pt-24 text-white">
+                <LibraryBackdrop />
                 <div className="forum-panel max-w-lg rounded-3xl p-8 text-center">
                     <FaBagShopping className="mx-auto text-4xl text-orange-400" />
                     <h1 className="mt-5 font-display text-3xl font-bold">Deine Käufe</h1>
@@ -72,13 +74,25 @@ export default function StoreAccount() {
             </main>
         );
 
-    if (state.loading || state.error) return <main className="min-h-screen px-4 pb-24 pt-36 text-white"><div className="mx-auto max-w-4xl">
-        <h1 className="mb-6 font-display text-3xl font-bold">Käufe & Freischaltungen</h1>
-        {state.error ? <AdminUnavailableState text={state.error} onRetry={() => setRetry(value => value + 1)} /> : <AdminPendingState title="Deine Store-Daten werden geladen" />}
-    </div></main>;
+    if (state.loading || state.error) {
+        return (
+            <main className="library-detail min-h-screen px-4 pb-24 pt-36 text-white">
+                <LibraryBackdrop />
+                <div className="mx-auto max-w-4xl">
+                    <h1 className="mb-6 font-display text-3xl font-bold">Käufe & Freischaltungen</h1>
+                    {state.error ? (
+                        <AdminUnavailableState text={state.error} onRetry={() => setRetry((value) => value + 1)} />
+                    ) : (
+                        <AdminPendingState title="Deine Store-Daten werden geladen" />
+                    )}
+                </div>
+            </main>
+        );
+    }
 
     return (
-        <main className="min-h-screen bg-[#090a0d] px-4 pb-24 pt-32 text-white sm:px-6 sm:pt-36">
+        <main className="library-detail min-h-screen px-4 pb-24 pt-32 text-white sm:px-6 sm:pt-36">
+            <LibraryBackdrop />
             <div className="mx-auto max-w-7xl">
                 <div className="flex flex-wrap items-end justify-between gap-6">
                     <div>

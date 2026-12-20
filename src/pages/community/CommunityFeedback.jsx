@@ -1,3 +1,5 @@
+import LibraryBackdrop from '../../components/LibraryBackdrop.jsx';
+import PageHero from '../../components/PageHero.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { FaArrowLeft, FaLightbulb, FaThumbsDown, FaThumbsUp } from 'react-icons/fa6';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -45,22 +47,20 @@ function SuggestionOverview() {
     };
 
     return (
-        <main className="min-h-[80vh] px-5 pb-24 pt-36 text-white sm:pt-44 lg:px-10">
-            <section className="mx-auto max-w-6xl">
-                <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-                    <div>
-                        <p className="eyebrow">COMMUNITY FEEDBACK</p>
-                        <h1 className="mt-3 font-display text-4xl font-bold sm:text-6xl">Ideen für SeriuxMod</h1>
-                        <p className="mt-4 max-w-2xl text-zinc-500">Schlage Funktionen vor, stimme gemeinsam ab und verfolge den Bearbeitungsstand.</p>
-                    </div>
-                    <button
-                        className="forum-button-primary"
-                        onClick={() => (user ? setOpenForm((current) => !current) : beginLogin('/community/feedback'))}
-                    >
-                        <FaLightbulb /> Vorschlag einreichen
-                    </button>
-                </div>
-
+        <main className="min-h-[80vh] pb-24 text-white">
+            <PageHero
+                eyebrow="Community Feedback"
+                title={<>Ideen für <span>SeriuxMod</span></>}
+                description="Schlage Funktionen vor, stimme gemeinsam ab und verfolge den Bearbeitungsstand."
+            >
+                <button
+                    className="sx-btn sx-btn--primary"
+                    onClick={() => (user ? setOpenForm((current) => !current) : beginLogin('/community/feedback'))}
+                >
+                    <FaLightbulb /> Vorschlag einreichen
+                </button>
+            </PageHero>
+            <section className="mx-auto w-[90%] max-w-6xl">
                 {state.error && <div className="mt-7"><ForumError message={state.error} retry={load} /></div>}
                 {openForm && (
                     <form className="forum-panel mt-8 rounded-3xl p-7" onSubmit={create}>
@@ -129,7 +129,8 @@ function SuggestionDetail({ id }) {
         }
     };
     return (
-        <main className="min-h-[80vh] px-5 pb-24 pt-36 text-white sm:pt-44 lg:px-10">
+        <main className="library-detail min-h-[80vh] px-5 pb-24 pt-36 text-white sm:pt-44 lg:px-10">
+            <LibraryBackdrop />
             <section className="mx-auto max-w-5xl">
                 <Link className="forum-button-secondary" to="/community/feedback"><FaArrowLeft /> Alle Vorschläge</Link>
                 {state.loading && <div className="mt-10"><ForumLoading /></div>}

@@ -5,7 +5,10 @@ import { playerAvatar, userApi } from '../lib/userApi';
 
 const USERNAME_PATTERN = /^[A-Za-z0-9_]{1,16}$/;
 
-const PlayerSearch = forwardRef(function PlayerSearch({ className = '', mobile = false }, forwardedRef) {
+const PlayerSearch = forwardRef(function PlayerSearch(
+    { className = '', mobile = false, placeholder = 'Minecraft-Spieler suchen...' },
+    forwardedRef
+) {
     const [query, setQuery] = useState('');
     const [searchedQuery, setSearchedQuery] = useState('');
     const [results, setResults] = useState([]);
@@ -63,11 +66,13 @@ const PlayerSearch = forwardRef(function PlayerSearch({ className = '', mobile =
             const result = await userApi.search(normalized, 8, controller.signal);
             if (controller.signal.aborted) return;
             const seen = new Set();
-            const profiles = result.map(profile => ({ ...profile, uuid: profile.playerId })).filter((profile) => {
-                if (!profile || seen.has(profile.uuid)) return false;
-                seen.add(profile.uuid);
-                return true;
-            });
+            const profiles = result
+                .map((profile) => ({ ...profile, uuid: profile.playerId }))
+                .filter((profile) => {
+                    if (!profile || seen.has(profile.uuid)) return false;
+                    seen.add(profile.uuid);
+                    return true;
+                });
             setResults(profiles);
             setActiveIndex(0);
             if (profiles.length === 0) setMessage('Kein registriertes SeriuxMod-Profil mit diesem Namen gefunden.');
@@ -149,7 +154,7 @@ const PlayerSearch = forwardRef(function PlayerSearch({ className = '', mobile =
                     onFocus={() => query.trim() && setOpen(true)}
                     onKeyDown={onKeyDown}
                     className="min-w-0 flex-1 bg-transparent px-2 text-sm text-zinc-200 outline-none placeholder:text-zinc-600"
-                    placeholder="Minecraft-Spieler suchen..."
+                    placeholder={placeholder}
                     aria-label="Minecraft-Spieler suchen"
                     autoComplete="off"
                     maxLength={16}
@@ -210,9 +215,7 @@ const PlayerSearch = forwardRef(function PlayerSearch({ className = '', mobile =
                                         <b className="block truncate text-sm text-white">
                                             {profile.username || searchedQuery}
                                         </b>
-                                        <small
-                                            className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-zinc-600"
-                                        >
+                                        <small className="mt-0.5 flex items-center gap-1.5 truncate text-[10px] text-zinc-600">
                                             Registriertes SeriuxMod-Profil
                                         </small>
                                     </span>

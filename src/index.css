@@ -71,8 +71,7 @@
     inset: 0;
     pointer-events: none;
     opacity: 0.18;
-    background-image:
-        linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+    background-image: linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
         linear-gradient(90deg, rgba(255, 255, 255, 0.014) 1px, transparent 1px);
     background-size: 54px 54px;
     mask-image: linear-gradient(to bottom, black, transparent 72%);
@@ -125,8 +124,7 @@
 }
 
 .profile-hero-brand {
-    background:
-        radial-gradient(circle at 76% 8%, rgba(255, 111, 28, 0.16), transparent 38%),
+    background: radial-gradient(circle at 76% 8%, rgba(255, 111, 28, 0.16), transparent 38%),
         linear-gradient(125deg, #181a20 0%, #15171d 48%, #0d0f13 78%, #090a0d 100%);
 }
 
@@ -135,8 +133,7 @@
 }
 
 .store-hero {
-    background:
-        radial-gradient(circle at 82% 12%, rgba(255, 111, 28, 0.16), transparent 34%),
+    background: radial-gradient(circle at 82% 12%, rgba(255, 111, 28, 0.16), transparent 34%),
         linear-gradient(125deg, rgba(25, 27, 33, 0.99), rgba(13, 14, 18, 0.99));
 }
 
@@ -184,13 +181,223 @@
     color: rgb(253 186 116);
 }
 
+/* SeriuxMod button system.
+   One shared "block" button: a raised Minecraft-like bottom edge that is pressed
+   in on click. Legacy class names map onto the same variants so every page uses
+   one consistent design. Lives in the components layer so layout utilities
+   (hidden, w-full, mt-*, flex-1, !py-*) on existing call sites still win. */
+:root {
+    --sx-btn-radius: 10px;
+    --sx-btn-height: 44px;
+    --sx-btn-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 @layer components {
-    .button-primary {
-        @apply inline-flex items-center justify-center gap-3 rounded-xl bg-gradient-to-br from-orange-500 to-orange-600 px-5 py-4 text-sm font-bold text-white shadow-[0_12px_35px_rgba(249,115,22,.25)] transition hover:-translate-y-0.5;
+    .sx-btn,
+    .button-primary,
+    .button-secondary,
+    .forum-button-primary,
+    .forum-button-secondary,
+    .login-button {
+        position: relative;
+        isolation: isolate;
+        display: inline-flex;
+        min-height: var(--sx-btn-height);
+        align-items: center;
+        justify-content: center;
+        gap: 0.6rem;
+        overflow: hidden;
+        border: 1px solid transparent;
+        border-radius: var(--sx-btn-radius);
+        padding: 0 1.15rem;
+        font-family: Manrope, sans-serif;
+        font-size: 0.8125rem;
+        font-weight: 800;
+        letter-spacing: 0.01em;
+        line-height: 1.2;
+        white-space: nowrap;
+        text-decoration: none;
+        cursor: pointer;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+        transition:
+            transform 0.18s var(--sx-btn-ease),
+            box-shadow 0.18s var(--sx-btn-ease),
+            background-color 0.18s ease,
+            border-color 0.18s ease,
+            color 0.18s ease,
+            filter 0.18s ease;
     }
+    .sx-btn svg,
+    .button-primary svg,
+    .button-secondary svg,
+    .forum-button-primary svg,
+    .forum-button-secondary svg,
+    .login-button svg {
+        flex: none;
+        font-size: 0.85em;
+        transition: transform 0.22s var(--sx-btn-ease);
+    }
+
+    /* Primary: ember block with highlight, pressable bottom edge and glow. */
+    .sx-btn--primary,
+    .button-primary,
+    .forum-button-primary,
+    .login-button {
+        border-color: rgba(255, 186, 140, 0.55);
+        color: #1a0c05;
+        background: linear-gradient(180deg, #ff9a5e 0%, #f5661f 55%, #e9530c 100%);
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.45),
+            inset 0 -3px 0 rgba(122, 33, 0, 0.55),
+            0 10px 26px -10px rgba(240, 84, 12, 0.75);
+    }
+    .sx-btn--primary::after,
+    .button-primary::after,
+    .forum-button-primary::after,
+    .login-button::after {
+        position: absolute;
+        z-index: -1;
+        inset: 0 auto 0 -60%;
+        width: 45%;
+        content: '';
+        background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+        transform: skewX(-18deg);
+        opacity: 0;
+        pointer-events: none;
+    }
+    .sx-btn--primary:hover:not(:disabled),
+    .button-primary:hover:not(:disabled),
+    .forum-button-primary:hover:not(:disabled),
+    .login-button:hover:not(:disabled) {
+        transform: translateY(-2px);
+        filter: brightness(1.06) saturate(1.05);
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.5),
+            inset 0 -3px 0 rgba(122, 33, 0, 0.55),
+            0 16px 34px -12px rgba(240, 84, 12, 0.9),
+            0 0 0 4px rgba(255, 122, 26, 0.12);
+    }
+    .sx-btn--primary:hover:not(:disabled)::after,
+    .button-primary:hover:not(:disabled)::after,
+    .forum-button-primary:hover:not(:disabled)::after,
+    .login-button:hover:not(:disabled)::after {
+        animation: sx-btn-shine 0.75s var(--sx-btn-ease);
+    }
+
+    /* Secondary: dark glass block, ember edge on hover. */
+    .sx-btn--secondary,
+    .forum-button-secondary,
     .button-secondary {
-        @apply inline-flex items-center justify-center gap-3 rounded-xl px-5 py-4 text-sm font-bold text-zinc-300 transition hover:text-white;
+        border-color: rgba(255, 255, 255, 0.12);
+        color: #e7e7ea;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.025));
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.07),
+            inset 0 -3px 0 rgba(0, 0, 0, 0.38);
     }
+    .sx-btn--secondary:hover:not(:disabled),
+    .forum-button-secondary:hover:not(:disabled),
+    .button-secondary:hover:not(:disabled) {
+        transform: translateY(-2px);
+        border-color: rgba(255, 140, 80, 0.45);
+        color: #fff;
+        background: linear-gradient(180deg, rgba(255, 122, 26, 0.14), rgba(255, 122, 26, 0.05));
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.08),
+            inset 0 -3px 0 rgba(0, 0, 0, 0.38),
+            0 12px 26px -14px rgba(255, 106, 30, 0.6);
+    }
+
+    /* Ghost: text-level action without a block. */
+    .sx-btn--ghost {
+        min-height: 40px;
+        padding-inline: 0.5rem;
+        color: #cfcfd4;
+        background: transparent;
+    }
+    .sx-btn--ghost:hover:not(:disabled) {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.05);
+    }
+
+    /* Danger: same block, red edge. Existing "text-red-300" secondaries keep working. */
+    .sx-btn--danger {
+        border-color: rgba(248, 113, 113, 0.35);
+        color: #fecaca;
+        background: linear-gradient(180deg, rgba(239, 68, 68, 0.16), rgba(239, 68, 68, 0.06));
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.06),
+            inset 0 -3px 0 rgba(0, 0, 0, 0.38);
+    }
+    .sx-btn--danger:hover:not(:disabled) {
+        transform: translateY(-2px);
+        border-color: rgba(248, 113, 113, 0.6);
+        color: #fff;
+    }
+
+    /* Pressed state: the block sinks into its bottom edge. */
+    .sx-btn:active:not(:disabled),
+    .button-primary:active:not(:disabled),
+    .button-secondary:active:not(:disabled),
+    .forum-button-primary:active:not(:disabled),
+    .forum-button-secondary:active:not(:disabled),
+    .login-button:active:not(:disabled) {
+        transform: translateY(1px);
+        transition-duration: 0.06s;
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.2),
+            inset 0 -1px 0 rgba(0, 0, 0, 0.35);
+    }
+    .sx-btn:hover:not(:disabled) svg:last-child:not(:first-child),
+    .button-primary:hover:not(:disabled) svg:last-child:not(:first-child),
+    .forum-button-primary:hover:not(:disabled) svg:last-child:not(:first-child) {
+        transform: translateX(3px);
+    }
+    .sx-btn:focus-visible,
+    .button-primary:focus-visible,
+    .button-secondary:focus-visible,
+    .forum-button-primary:focus-visible,
+    .forum-button-secondary:focus-visible,
+    .login-button:focus-visible {
+        outline: 2px solid #ffb28c;
+        outline-offset: 3px;
+    }
+    .sx-btn:disabled,
+    .button-primary:disabled,
+    .button-secondary:disabled,
+    .forum-button-primary:disabled,
+    .forum-button-secondary:disabled,
+    .login-button:disabled,
+    .sx-btn[aria-disabled='true'] {
+        cursor: not-allowed;
+        opacity: 0.42;
+        filter: saturate(0.6);
+        transform: none;
+    }
+
+    /* Sizes. Compact actions inside lists and forms use the small size. */
+    .sx-btn--sm,
+    .forum-button-primary,
+    .forum-button-secondary {
+        --sx-btn-height: 38px;
+        padding-inline: 0.95rem;
+        font-size: 0.75rem;
+        border-radius: 9px;
+    }
+    .sx-btn--lg,
+    .button-primary,
+    .button-secondary {
+        --sx-btn-height: 50px;
+        padding-inline: 1.4rem;
+        font-size: 0.875rem;
+        border-radius: 12px;
+    }
+    .sx-btn--icon {
+        width: var(--sx-btn-height);
+        padding: 0;
+    }
+
     .eyebrow {
         @apply text-xs font-extrabold tracking-[.18em] text-orange-400;
     }
@@ -208,6 +415,36 @@
     }
     .footer-links a {
         @apply flex items-center gap-2 transition hover:text-orange-400;
+    }
+}
+
+@keyframes sx-btn-shine {
+    from {
+        opacity: 1;
+        left: -60%;
+    }
+    to {
+        opacity: 1;
+        left: 130%;
+    }
+}
+
+/* Shared scroll reveal (see hooks/useScrollReveal.js). Content is only hidden once
+   the hook has confirmed it can observe it, so nothing stays invisible without JS. */
+html[data-reveal-ready] [data-reveal]:not(.is-revealed) {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+}
+html[data-reveal-ready] [data-reveal] {
+    transition:
+        opacity 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
+        transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1);
+    transition-delay: var(--reveal-delay, 0ms);
+}
+@media (prefers-reduced-motion: reduce) {
+    html[data-reveal-ready] [data-reveal]:not(.is-revealed) {
+        opacity: 1;
+        transform: none;
     }
 }
 
@@ -249,8 +486,7 @@
 .liquid-panel {
     position: relative;
     border: 1px solid rgba(255, 255, 255, 0.11);
-    background:
-        linear-gradient(120deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.014) 48%, transparent),
+    background: linear-gradient(120deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.014) 48%, transparent),
         rgba(16, 17, 22, 0.84);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.12),
@@ -339,15 +575,14 @@
 
 .store-catalog-header {
     display: flex;
-    min-height: 130px;
     align-items: center;
-    justify-content: space-between;
-    gap: 2rem;
-    border-radius: 26px;
-    padding: 1.5rem 1.65rem;
-    background:
-        radial-gradient(circle at 78% 45%, rgba(249, 115, 22, 0.11), transparent 34%),
-        linear-gradient(115deg, rgba(18, 19, 24, 0.86), rgba(11, 12, 16, 0.52));
+    flex-wrap: wrap;
+    margin-top: 16px;
+    gap: 12px;
+}
+.store-catalog-header > form {
+    flex: 1 1 320px;
+    margin-right: auto;
 }
 
 .store-catalog-search {
@@ -440,20 +675,13 @@
     background: rgba(21, 21, 25, 0.88);
 }
 
-@media (max-width: 1023px) {
-    .store-catalog-header {
-        align-items: flex-start;
-        flex-direction: column;
-    }
-}
-
 @media (max-width: 639px) {
     .profile-context-bar {
         min-height: 52px;
         padding-inline: 0.85rem;
     }
-    .store-catalog-header {
-        padding: 1.25rem;
+    .store-catalog-header > form {
+        flex-basis: 100%;
     }
     .store-catalog-search {
         min-width: 0;
@@ -465,8 +693,7 @@
 
 .api-world-map {
     isolation: isolate;
-    background:
-        radial-gradient(circle at 51% 35%, rgba(249, 115, 22, 0.11), transparent 23rem),
+    background: radial-gradient(circle at 51% 35%, rgba(249, 115, 22, 0.11), transparent 23rem),
         linear-gradient(180deg, rgba(12, 14, 19, 0.2), rgba(7, 8, 11, 0.7));
 }
 
@@ -476,8 +703,7 @@
     inset: 0;
     z-index: -1;
     opacity: 0.14;
-    background-image:
-        linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    background-image: linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
         linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
     background-size: 34px 34px;
     mask-image: radial-gradient(ellipse at center, black 12%, transparent 74%);
@@ -831,14 +1057,10 @@
     .forum-row {
         @apply flex items-center gap-4 border-b border-white/[.055] px-5 py-5 transition last:border-0 hover:bg-white/[.025] sm:px-7;
     }
-    .forum-button-primary {
-        @apply inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-xs font-extrabold text-white shadow-[0_10px_28px_rgba(249,115,22,.2)] transition hover:-translate-y-0.5 hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:translate-y-0;
-    }
-    .forum-button-secondary {
-        @apply inline-flex items-center justify-center gap-2 rounded-xl border border-white/[.08] bg-white/[.035] px-4 py-3 text-xs font-bold text-zinc-300 transition hover:border-orange-500/25 hover:bg-orange-500/[.07] hover:text-white disabled:cursor-not-allowed disabled:opacity-30;
-    }
+    /* .forum-button-primary/-secondary are defined by the shared button system above. */
     .forum-icon-button {
-        @apply grid h-9 w-9 place-items-center rounded-xl border border-white/[.07] bg-white/[.025] text-xs text-zinc-500 transition hover:border-orange-500/25 hover:bg-orange-500/[.08] hover:text-orange-300;
+        @apply grid h-9 w-9 place-items-center rounded-[9px] border border-white/[.1] bg-white/[.03] text-xs text-zinc-400 transition hover:-translate-y-0.5 hover:border-orange-500/40 hover:bg-orange-500/[.1] hover:text-orange-200;
+        box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
     }
     .forum-action {
         @apply inline-flex items-center gap-2 rounded-xl border border-white/[.07] bg-black/15 px-3 py-2 text-xs font-semibold text-zinc-500 transition hover:border-orange-500/20 hover:text-zinc-200;
@@ -894,8 +1116,7 @@
 }
 
 .forum-hero {
-    background:
-        radial-gradient(circle at 85% 15%, rgba(255, 111, 28, 0.16), transparent 24rem),
+    background: radial-gradient(circle at 85% 15%, rgba(255, 111, 28, 0.16), transparent 24rem),
         linear-gradient(135deg, #1a1c22, #0f1014 68%);
 }
 .forum-hero::after {
@@ -909,23 +1130,7 @@
     border-radius: 999px;
 }
 
-.login-button {
-    color: #fff;
-    background: linear-gradient(135deg, var(--sx-flame-bright), var(--sx-flame));
-    box-shadow:
-        0 8px 24px rgba(0, 0, 0, 0.28),
-        inset 0 1px 0 rgba(255, 255, 255, 0.26);
-    transition:
-        transform 0.2s ease,
-        box-shadow 0.2s ease;
-}
-.login-button:hover {
-    transform: translateY(-1px);
-    box-shadow:
-        0 12px 30px rgba(0, 0, 0, 0.34),
-        0 0 30px rgba(240, 68, 0, 0.16),
-        inset 0 1px 0 rgba(255, 255, 255, 0.3);
-}
+/* .login-button is part of the shared button system in the components layer. */
 .profile-trigger {
     border: 1px solid rgba(255, 255, 255, 0.1);
     background: rgba(7, 8, 12, 0.7);
@@ -967,8 +1172,7 @@
     border: 1px solid rgba(255, 255, 255, 0.075);
     border-radius: 22px;
     padding: 1.35rem;
-    background:
-        radial-gradient(circle at 88% 8%, rgba(249, 115, 22, 0.14), transparent 8rem),
+    background: radial-gradient(circle at 88% 8%, rgba(249, 115, 22, 0.14), transparent 8rem),
         linear-gradient(145deg, #15171c, #0d0e12);
     box-shadow: 0 18px 55px rgba(0, 0, 0, 0.18);
     transition:
@@ -1021,8 +1225,7 @@
 }
 .launcher-preview-stage {
     isolation: isolate;
-    background:
-        radial-gradient(circle at 50% 45%, rgba(249, 115, 22, 0.15), transparent 18rem),
+    background: radial-gradient(circle at 50% 45%, rgba(249, 115, 22, 0.15), transparent 18rem),
         linear-gradient(145deg, rgba(19, 21, 27, 0.96), rgba(8, 9, 12, 0.98));
 }
 .launcher-preview-stage::before {
@@ -1031,8 +1234,7 @@
     inset: 0;
     z-index: -1;
     opacity: 0.15;
-    background-image:
-        linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    background-image: linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
         linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
     background-size: 38px 38px;
     mask-image: radial-gradient(circle at center, black, transparent 72%);
@@ -1606,8 +1808,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background:
-        radial-gradient(circle at 50% 45%, transparent 0, rgba(7, 8, 11, 0.15) 35%, rgba(7, 8, 11, 0.72) 100%),
+    background: radial-gradient(circle at 50% 45%, transparent 0, rgba(7, 8, 11, 0.15) 35%, rgba(7, 8, 11, 0.72) 100%),
         linear-gradient(to top, rgba(7, 8, 11, 0.95), transparent 45%);
 }
 .launcher-real-version-bar {
@@ -1875,8 +2076,7 @@
     padding: 1.6rem;
     border: 1px solid rgba(255, 255, 255, 0.07);
     border-radius: 22px;
-    background:
-        radial-gradient(circle at 100% 0%, rgba(249, 115, 22, 0.1), transparent 36%),
+    background: radial-gradient(circle at 100% 0%, rgba(249, 115, 22, 0.1), transparent 36%),
         linear-gradient(145deg, rgba(20, 21, 27, 0.98), rgba(13, 14, 18, 0.98));
     transition:
         transform 0.35s ease,
@@ -2058,8 +2258,7 @@
     place-items: center;
     overflow: hidden;
     border-bottom: 1px solid rgba(255, 255, 255, 0.065);
-    background:
-        radial-gradient(circle at 50% 45%, rgba(249, 115, 22, 0.28), transparent 35%),
+    background: radial-gradient(circle at 50% 45%, rgba(249, 115, 22, 0.28), transparent 35%),
         linear-gradient(145deg, #22160f, #111217 58%, #0c0d11);
 }
 .client-carousel-card-visual::after {
@@ -2101,8 +2300,7 @@
     position: absolute;
     inset: 0;
     opacity: 0.16;
-    background-image:
-        linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
+    background-image: linear-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px),
         linear-gradient(90deg, rgba(255, 255, 255, 0.08) 1px, transparent 1px);
     background-size: 28px 28px;
     mask-image: linear-gradient(to bottom, black, transparent 90%);
@@ -2504,22 +2702,6 @@
     }
 }
 
-.community-page-hero {
-    background:
-        radial-gradient(circle at 86% 18%, rgba(255, 111, 28, 0.16), transparent 23rem),
-        linear-gradient(135deg, #1a1c22, #0e0f13 70%);
-}
-.community-page-hero::after {
-    content: '';
-    position: absolute;
-    width: 28rem;
-    height: 28rem;
-    right: -13rem;
-    bottom: -17rem;
-    border: 5rem solid rgba(255, 255, 255, 0.022);
-    border-radius: 999px;
-}
-
 .status-flow-line {
     fill: none;
     stroke: currentColor;
@@ -2535,8 +2717,7 @@
 }
 
 .status-cloud-map {
-    background:
-        radial-gradient(circle at 50% 55%, rgba(255, 111, 28, 0.07), transparent 26rem),
+    background: radial-gradient(circle at 50% 55%, rgba(255, 111, 28, 0.07), transparent 26rem),
         linear-gradient(180deg, #101116 0%, #090a0d 100%);
 }
 
@@ -2585,14 +2766,12 @@
 }
 
 .home-hero-wash {
-    background:
-        linear-gradient(90deg, rgba(8, 10, 14, 0.88) 0%, rgba(9, 11, 15, 0.55) 43%, rgba(8, 10, 14, 0.12) 100%),
+    background: linear-gradient(90deg, rgba(8, 10, 14, 0.88) 0%, rgba(9, 11, 15, 0.55) 43%, rgba(8, 10, 14, 0.12) 100%),
         linear-gradient(180deg, rgba(8, 10, 14, 0.18), transparent 48%, rgba(8, 10, 14, 0.32));
 }
 
 .home-hero-vignette {
-    background:
-        radial-gradient(circle at 72% 42%, rgba(255, 104, 46, 0.13), transparent 36%),
+    background: radial-gradient(circle at 72% 42%, rgba(255, 104, 46, 0.13), transparent 36%),
         radial-gradient(circle at center, transparent 18%, rgba(9, 7, 9, 0.5) 100%);
 }
 
@@ -2678,8 +2857,7 @@
 
 .home-client-light {
     color: var(--sx-ivory);
-    background:
-        radial-gradient(circle at 50% 48%, rgba(255, 111, 28, 0.07), transparent 30rem),
+    background: radial-gradient(circle at 50% 48%, rgba(255, 111, 28, 0.07), transparent 30rem),
         radial-gradient(circle at 95% 12%, rgba(255, 196, 61, 0.035), transparent 22rem),
         linear-gradient(180deg, #0b0c0f 0%, #101116 100%);
 }
@@ -2747,8 +2925,7 @@
 
 .home-client-light .client-carousel-card-visual {
     border-bottom-color: rgba(255, 255, 255, 0.07);
-    background:
-        radial-gradient(circle at 50% 45%, rgba(255, 111, 28, 0.16), transparent 36%),
+    background: radial-gradient(circle at 50% 45%, rgba(255, 111, 28, 0.16), transparent 36%),
         linear-gradient(145deg, #202229, #17191f 58%, #111217);
 }
 
@@ -2758,8 +2935,7 @@
 
 .home-client-light .client-carousel-card-grid {
     opacity: 0.32;
-    background-image:
-        linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+    background-image: linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
         linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
 }
 
@@ -2792,8 +2968,7 @@
 .home-benefits-section {
     position: relative;
     color: var(--sx-ivory);
-    background:
-        radial-gradient(circle at 9% 18%, rgba(255, 111, 28, 0.045), transparent 24rem),
+    background: radial-gradient(circle at 9% 18%, rgba(255, 111, 28, 0.045), transparent 24rem),
         linear-gradient(180deg, #0f1014, #0b0c0f);
 }
 
@@ -2842,22 +3017,19 @@
     grid-column: span 7;
     color: #fffaf6;
     border-color: rgba(152, 57, 8, 0.14);
-    background:
-        radial-gradient(circle at 90% 8%, rgba(255, 214, 112, 0.24), transparent 18rem),
+    background: radial-gradient(circle at 90% 8%, rgba(255, 214, 112, 0.24), transparent 18rem),
         linear-gradient(145deg, #ff7a24 0%, #f05a0c 54%, #db4100 100%);
 }
 
 .home-benefit-card-cream {
     grid-column: span 5;
-    background:
-        radial-gradient(circle at 100% 0%, rgba(255, 255, 255, 0.055), transparent 16rem),
+    background: radial-gradient(circle at 100% 0%, rgba(255, 255, 255, 0.055), transparent 16rem),
         linear-gradient(145deg, #24262d, #16181d);
 }
 
 .home-benefit-card-peach {
     grid-column: span 5;
-    background:
-        radial-gradient(circle at 88% 12%, rgba(255, 111, 28, 0.08), transparent 17rem),
+    background: radial-gradient(circle at 88% 12%, rgba(255, 111, 28, 0.08), transparent 17rem),
         linear-gradient(145deg, #22242b, #16171c);
 }
 
@@ -2865,8 +3037,7 @@
     grid-column: span 7;
     color: #fff;
     border-color: rgba(255, 255, 255, 0.1);
-    background:
-        radial-gradient(circle at 90% 10%, rgba(255, 111, 28, 0.13), transparent 17rem),
+    background: radial-gradient(circle at 90% 10%, rgba(255, 111, 28, 0.13), transparent 17rem),
         linear-gradient(145deg, #22242a, #15161b);
     box-shadow: 0 28px 70px rgba(0, 0, 0, 0.26);
 }
@@ -2993,8 +3164,7 @@
 
 .home-community-section {
     color: #fffaf7;
-    background:
-        radial-gradient(circle at 88% 14%, rgba(255, 196, 61, 0.24), transparent 22rem),
+    background: radial-gradient(circle at 88% 14%, rgba(255, 196, 61, 0.24), transparent 22rem),
         linear-gradient(135deg, #e34a08 0%, #f56618 52%, #ff8433 100%);
 }
 
@@ -3011,8 +3181,7 @@
 
 .home-community-profile {
     border: 1px solid rgba(255, 255, 255, 0.15);
-    background:
-        radial-gradient(circle at 90% 0%, rgba(255, 111, 28, 0.11), transparent 14rem),
+    background: radial-gradient(circle at 90% 0%, rgba(255, 111, 28, 0.11), transparent 14rem),
         linear-gradient(145deg, #24262d, #14161b);
     box-shadow: 0 35px 80px rgba(0, 0, 0, 0.32);
 }
@@ -3069,8 +3238,7 @@
 
 .home-download-card {
     border: 1px solid rgba(255, 255, 255, 0.12);
-    background:
-        radial-gradient(circle at 85% 28%, rgba(255, 196, 61, 0.18), transparent 20rem),
+    background: radial-gradient(circle at 85% 28%, rgba(255, 196, 61, 0.18), transparent 20rem),
         linear-gradient(125deg, #24161a, #511609 58%, #b72600 115%);
     box-shadow: 0 35px 85px rgba(0, 0, 0, 0.34);
 }

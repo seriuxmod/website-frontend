@@ -1,0 +1,160 @@
+.hud-lab {
+    container-type: inline-size;
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 14%);
+    border-radius: 16px;
+    background: #0b0c10;
+    color: #fff;
+    text-align: left;
+    letter-spacing: normal;
+    font:
+        500 13px/1.4 Manrope,
+        sans-serif;
+}
+
+.hud-lab__scene {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    background:
+        linear-gradient(180deg, #06091366, #070a100d 55%, #06081055),
+        url('/minecraft-parkour-poster.jpg') center / cover;
+    cursor: crosshair;
+    user-select: none;
+    touch-action: manipulation;
+}
+
+.hud-lab__scene:focus-visible {
+    outline: 2px solid #ff822e;
+    outline-offset: -2px;
+}
+
+.hud-lab__scene::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    width: 15px;
+    height: 15px;
+    background:
+        linear-gradient(white, white) center / 100% 2px no-repeat,
+        linear-gradient(white, white) center / 2px 100% no-repeat;
+    filter: drop-shadow(0 1px 2px #000b);
+}
+
+.hud-lab__area {
+    position: absolute;
+    inset: clamp(10px, 3cqw, 20px);
+}
+
+.hud-lab__item {
+    position: absolute;
+    top: var(--y);
+    left: var(--x);
+    transform: translate(calc(-1 * var(--x)), calc(-1 * var(--y)));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6em;
+    min-height: 36px;
+    padding: 0.65em 0.85em;
+    border-radius: 9px;
+    background: rgb(11 12 16 / 85%);
+    box-shadow:
+        inset 0 0 0 1px #ffffff38,
+        0 4px 12px #0004;
+    font:
+        800 clamp(12px, 2.65cqw, 17px) / 1 Manrope,
+        sans-serif;
+    font-variant-numeric: tabular-nums;
+    color: white;
+    white-space: nowrap;
+    touch-action: none;
+    cursor: grab;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.hud-lab__item svg {
+    color: #ff822e;
+}
+.hud-lab__cps {
+    min-width: 7em;
+}
+.hud-lab__item:is(:hover, :focus-visible, :active) {
+    z-index: 1;
+    outline: 2px solid #ff822e;
+    outline-offset: 2px;
+}
+.hud-lab__item:active {
+    cursor: grabbing;
+}
+
+.hud-lab__keys {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    padding: 0;
+    background: none;
+    box-shadow: none;
+}
+
+.hud-lab__keys kbd {
+    display: grid;
+    place-items: center;
+    width: clamp(28px, 7cqw, 42px);
+    aspect-ratio: 1;
+    border-radius: 6px;
+    background: rgb(11 12 16 / 85%);
+    box-shadow:
+        inset 0 0 0 1px #ffffff38,
+        inset 0 -3px #ffffff1a;
+    font: inherit;
+}
+
+.hud-lab__keys kbd:first-child {
+    grid-column: 2;
+}
+.hud-lab__keys kbd:nth-child(2) {
+    grid-column: 1;
+}
+.hud-lab__keys kbd.is-down {
+    color: #0b0c10;
+    background: #ff822e;
+    transform: translateY(2px);
+}
+
+.hud-lab__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px clamp(10px, 3cqw, 20px);
+    border-top: 1px solid #ffffff1a;
+}
+
+.hud-lab__bar strong {
+    display: block;
+    font-weight: 800;
+}
+.hud-lab__bar span {
+    display: block;
+    margin-top: 2px;
+    color: #c1c3ca;
+    font-size: 12px;
+}
+.hud-lab__bar .sx-btn {
+    flex: none;
+}
+@container (max-width: 400px) {
+    .hud-lab__bar .sx-btn {
+        padding-inline: 10px;
+        font-size: 12px;
+    }
+}
+@container (max-width: 340px) {
+    .hud-lab__bar {
+        flex-direction: column;
+        text-align: center;
+    }
+}

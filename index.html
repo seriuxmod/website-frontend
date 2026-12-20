@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en" class="bg-[var(--background-color-primary)]">
+<html lang="de" class="bg-[var(--background-color-primary)]">
     <head>
         <meta charset="UTF-8" />
         <link rel="shortcut icon" href="/favicon.ico" type="image/x-icon" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-        <title>SeriuxMod — Dein Minecraft. Neu gedacht.</title>
+        <title>SeriuxMod — Minecraft Client & Community</title>
 
         <!-- Basic Metadata -->
         <meta
             name="description"
-            content="SeriuxMod – der moderne Minecraft Client für Performance, Individualität und Community."
+            content="Suche Spieler und Server, probiere Minecraft-Skins in 3D aus und lerne den SeriuxMod Client kennen."
         />
         <meta
             name="keywords"
@@ -27,7 +27,7 @@
             content="Performance, Individualität und Community in einem modernen Minecraft Client."
         />
         <meta property="og:image" content="/logo.png" />
-        <meta property="og:url" content="https://seriuxmod.de/" />
+        <meta property="og:url" content="https://seriuxmod.net/" />
         <meta property="og:type" content="website" />
 
         <!-- Theme Color -->
@@ -40,6 +40,220 @@
 
         <link rel="manifest" href="/manifest.json" />
         <script>
+            if (location.pathname === '/' && !new URLSearchParams(location.search).has('spa')) {
+                const hero = document.createElement('link');
+                hero.rel = 'preload';
+                hero.as = 'image';
+                hero.href = '/hub/library.webp';
+                hero.fetchPriority = 'high';
+                document.head.append(hero);
+            }
+        </script>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            rel="stylesheet"
+            href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&display=swap"
+            media="print"
+            onload="this.media = 'all'"
+        />
+        <style>
+            .site-entry[hidden] {
+                display: none;
+            }
+            .site-entry {
+                position: fixed;
+                box-sizing: border-box;
+                z-index: 200;
+                inset: 0;
+                width: 100vw;
+                height: 100dvh;
+                display: grid;
+                place-items: center;
+                overflow: hidden;
+                padding: 24px;
+                background: radial-gradient(ellipse 60% 45% at 50% 46%, rgba(240, 84, 12, 0.2), transparent 70%),
+                    radial-gradient(ellipse 40% 30% at 50% 100%, rgba(240, 84, 12, 0.1), transparent 70%), #050608;
+                color: #f0f0f1;
+                opacity: 1;
+                transition-property: opacity;
+                /* A gentle opacity fade, not spatial motion. Keep the global reduced-motion
+                   reset from turning this specific requested crossfade into a hard cut. */
+                transition-duration: var(--entry-exit-ms, 900ms) !important;
+                transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+            }
+            .site-entry[data-phase='leaving'] {
+                opacity: 0;
+                pointer-events: none;
+            }
+            /* Faint block grid, fading out towards the edges. */
+            .site-entry::before {
+                position: absolute;
+                inset: 0;
+                content: '';
+                background-image: linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+                    linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+                background-size: 48px 48px;
+                background-position: center;
+                -webkit-mask-image: radial-gradient(ellipse 55% 50% at 50% 50%, #000 10%, transparent 75%);
+                mask-image: radial-gradient(ellipse 55% 50% at 50% 50%, #000 10%, transparent 75%);
+                pointer-events: none;
+            }
+            .site-entry-stage {
+                position: relative;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 26px;
+                transition:
+                    transform 900ms cubic-bezier(0.4, 0, 0.2, 1),
+                    filter 900ms ease;
+            }
+            .site-entry[data-phase='leaving'] .site-entry-stage {
+                transform: scale(1.06);
+                filter: blur(3px);
+            }
+            .site-entry-mark {
+                display: block;
+                width: clamp(46px, 7vw, 66px);
+                height: auto;
+                filter: drop-shadow(0 0 22px rgba(255, 106, 30, 0.45));
+                animation: site-entry-mark 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+            }
+            .site-entry-word {
+                display: flex;
+                margin: 0;
+                color: #f0f0f1;
+                font-family: 'Space Grotesk', Arial, sans-serif;
+                font-size: clamp(34px, 8.4vw, 112px);
+                font-weight: 700;
+                letter-spacing: -0.025em;
+                line-height: 1;
+                white-space: nowrap;
+            }
+            .site-entry-word > span {
+                display: inline-block;
+                animation: site-entry-letter 620ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+                animation-delay: calc(180ms + var(--i) * 48ms);
+            }
+            .site-entry-blocks {
+                display: flex;
+                gap: 5px;
+            }
+            .site-entry-blocks > i {
+                width: 11px;
+                height: 11px;
+                border-radius: 2px;
+                background: rgba(255, 255, 255, 0.08);
+                box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.35);
+                animation: site-entry-block 1.1s ease-in-out infinite;
+                animation-delay: calc(var(--i) * 85ms);
+            }
+            .site-entry[data-phase='leaving'] .site-entry-blocks > i {
+                animation: none;
+                background: #f5661f;
+                box-shadow:
+                    inset 0 -2px 0 rgba(122, 33, 0, 0.55),
+                    0 0 12px rgba(255, 106, 30, 0.55);
+            }
+            .site-entry-caption {
+                margin: -8px 0 0;
+                color: #8d8f98;
+                font:
+                    600 10px/1.6 Arial,
+                    sans-serif;
+                letter-spacing: 0.32em;
+                text-transform: uppercase;
+                animation: site-entry-caption 700ms ease both;
+                animation-delay: 700ms;
+            }
+            @keyframes site-entry-mark {
+                from {
+                    opacity: 0;
+                    transform: translateY(10px) scale(0.85);
+                }
+                to {
+                    opacity: 1;
+                    transform: none;
+                }
+            }
+            @keyframes site-entry-letter {
+                0% {
+                    opacity: 0;
+                    transform: translateY(0.45em);
+                    filter: blur(8px);
+                    color: #ff9a5e;
+                }
+                60% {
+                    opacity: 1;
+                    filter: blur(0);
+                    color: #ffb48a;
+                }
+                100% {
+                    opacity: 1;
+                    transform: none;
+                    color: #f0f0f1;
+                }
+            }
+            @keyframes site-entry-block {
+                0%,
+                100% {
+                    background: rgba(255, 255, 255, 0.08);
+                }
+                35% {
+                    background: #f5661f;
+                    box-shadow:
+                        inset 0 -2px 0 rgba(122, 33, 0, 0.55),
+                        0 0 10px rgba(255, 106, 30, 0.5);
+                }
+            }
+            @keyframes site-entry-caption {
+                from {
+                    opacity: 0;
+                }
+                to {
+                    opacity: 1;
+                }
+            }
+            .site-entry-skip {
+                position: absolute;
+                right: 28px;
+                bottom: 24px;
+                border: 0;
+                border-radius: 4px;
+                padding: 10px;
+                background: none;
+                color: #93959e;
+                font:
+                    11px Arial,
+                    sans-serif;
+                cursor: pointer;
+                opacity: 0;
+            }
+            .site-entry-skip:focus-visible {
+                opacity: 1;
+                outline: 2px solid #ff9b70;
+                outline-offset: 4px;
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .site-entry-mark,
+                .site-entry-word > span,
+                .site-entry-caption {
+                    animation: none;
+                }
+                .site-entry-blocks > i {
+                    animation: none;
+                    background: rgba(245, 102, 31, 0.55);
+                }
+                .site-entry-stage,
+                .site-entry[data-phase='leaving'] .site-entry-stage {
+                    transform: none;
+                    filter: none;
+                    transition: none;
+                }
+            }
+        </style>
+        <script>
             (function () {
                 var redirect = new URLSearchParams(window.location.search).get('spa');
                 if (redirect && redirect.charAt(0) === '/') {
@@ -49,7 +263,103 @@
         </script>
     </head>
     <body class="select-none overflow-x-hidden bg-[var(--background-color-primary)] text-[var(--text-color-primary)]">
+        <div id="site-entry" class="site-entry" hidden>
+            <div class="site-entry-stage" role="status" aria-live="polite" aria-label="SeriuxMod wird vorbereitet">
+                <svg class="site-entry-mark" viewBox="130 35 790 955" aria-hidden="true">
+                    <image href="/seriuxmod-wordmark.png" width="3695" height="1024" />
+                </svg>
+                <p class="site-entry-word" aria-hidden="true">
+                    <span style="--i: 0">S</span><span style="--i: 1">E</span><span style="--i: 2">R</span
+                    ><span style="--i: 3">I</span><span style="--i: 4">U</span><span style="--i: 5">X</span
+                    ><span style="--i: 6">M</span><span style="--i: 7">O</span><span style="--i: 8">D</span>
+                </p>
+                <div class="site-entry-blocks" aria-hidden="true">
+                    <i style="--i: 0"></i><i style="--i: 1"></i><i style="--i: 2"></i><i style="--i: 3"></i
+                    ><i style="--i: 4"></i><i style="--i: 5"></i><i style="--i: 6"></i><i style="--i: 7"></i
+                    ><i style="--i: 8"></i><i style="--i: 9"></i>
+                </div>
+                <p class="site-entry-caption" aria-hidden="true">Minecraft Client &amp; Community</p>
+            </div>
+            <button type="button" class="site-entry-skip">Intro überspringen</button>
+        </div>
         <div id="app"></div>
+        <script id="site-entry-bootstrap">
+            (() => {
+                // Presentation only: never wait for login, API data or an external service.
+                // The existing Pages route restoration above runs before this pathname check.
+                if (window.location.pathname !== '/') return;
+                const overlay = document.getElementById('site-entry');
+                const app = document.getElementById('app');
+                const root = document.documentElement;
+                const skip = overlay.querySelector('button');
+                const previousOverflow = root.style.overflow;
+                const previousGutter = root.style.scrollbarGutter;
+                const previousInert = app.inert;
+                const previousFocus = document.activeElement;
+                const started = performance.now();
+                const exitMs = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 500 : 900;
+                let phase = 'loading';
+                let readyTimer;
+                let exitTimer;
+                let deadline;
+
+                const finish = () => {
+                    if (phase === 'complete') return;
+                    phase = 'complete';
+                    window.clearTimeout(readyTimer);
+                    window.clearTimeout(exitTimer);
+                    window.clearTimeout(deadline);
+                    window.removeEventListener('seriux-home-ready', ready);
+                    window.removeEventListener('seriux-entry-cancel', finish);
+                    window.removeEventListener('pagehide', finish);
+                    document.removeEventListener('keydown', onKeyDown);
+                    skip.removeEventListener('click', finish);
+                    overlay.removeEventListener('transitionend', onFadeEnd);
+                    const restoreFocus = overlay.contains(document.activeElement);
+                    overlay.hidden = true;
+                    delete root.dataset.siteEntry;
+                    root.style.overflow = previousOverflow;
+                    root.style.scrollbarGutter = previousGutter;
+                    app.inert = previousInert;
+                    if (restoreFocus && previousFocus?.isConnected) previousFocus.focus({ preventScroll: true });
+                };
+                const reveal = () => {
+                    if (phase !== 'loading') return;
+                    phase = 'leaving';
+                    root.dataset.siteEntry = 'revealing';
+                    overlay.dataset.phase = 'leaving';
+                    // Prefer the actual fade completion; the timer is only a bounded fallback.
+                    exitTimer = window.setTimeout(finish, exitMs + 160);
+                };
+                const onFadeEnd = (event) => {
+                    if (phase === 'leaving' && event.target === overlay && event.propertyName === 'opacity') finish();
+                };
+                const ready = () => {
+                    if (phase !== 'loading' || readyTimer !== undefined) return;
+                    // Long enough for the letters to finish building; never waits on data.
+                    readyTimer = window.setTimeout(reveal, Math.max(0, 1350 - (performance.now() - started)));
+                };
+                const onKeyDown = (event) => {
+                    if (event.key === 'Escape') finish();
+                };
+
+                root.dataset.siteEntry = 'loading';
+                // The home stylesheet keeps this gutter after unlock, including on classic Windows scrollbars.
+                root.style.scrollbarGutter = 'stable';
+                root.style.overflow = 'hidden';
+                app.inert = true;
+                overlay.style.setProperty('--entry-exit-ms', `${exitMs}ms`);
+                overlay.hidden = false;
+                window.addEventListener('seriux-home-ready', ready);
+                window.addEventListener('seriux-entry-cancel', finish);
+                window.addEventListener('pagehide', finish);
+                document.addEventListener('keydown', onKeyDown);
+                skip.addEventListener('click', finish);
+                overlay.addEventListener('transitionend', onFadeEnd);
+                // Also release the page if the application bundle fails to signal readiness.
+                deadline = window.setTimeout(reveal, 2800);
+            })();
+        </script>
         <script type="module" src="/src/main.jsx"></script>
     </body>
 </html>

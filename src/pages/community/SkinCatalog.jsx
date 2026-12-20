@@ -1,43 +1,149 @@
+import PageHero from '../../components/PageHero.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import {
+    FaArrowLeft,
+    FaArrowRight,
+    FaArrowRotateRight,
+    FaCircleExclamation,
+    FaCube,
+    FaLock,
+    FaShirt,
+    FaSpinner
+} from 'react-icons/fa6';
 import { skinApi } from '../../lib/skinApi.js';
+import LocalSkinViewer from '../../components/LocalSkinViewer.jsx';
 import SkinTexturePreview from '../../components/SkinTexturePreview.jsx';
-import { AdminEmptyState, AdminPendingState } from '../../components/admin/AdminUi.jsx';
+import './skin-catalog.css';
+
+function CatalogContent({ loading, error, items, retry }) {
+    if (loading)
+        return (
+            <div className="sx-catalog-notice" role="status">
+                <FaSpinner className="motion-safe:animate-spin" aria-hidden="true" /> Skins werden geladen …
+            </div>
+        );
+    if (error)
+        return (
+            <div className="sx-catalog-notice" role="alert">
+                <FaCircleExclamation aria-hidden="true" />
+                <h3>Die Skins konnten nicht geladen werden</h3>
+                <p>{error}</p>
+                <p>Die Vorschau für deine eigene PNG funktioniert weiterhin.</p>
+                <button type="button" className="sx-btn sx-btn--secondary sx-btn--sm" onClick={retry}>
+                    <FaArrowRotateRight aria-hidden="true" /> Erneut versuchen
+                </button>
+            </div>
+        );
+    if (!items.length)
+        return (
+            <div className="sx-catalog-notice" role="status">
+                <FaShirt aria-hidden="true" />
+                <h3>Noch keine Skins veröffentlicht</h3>
+                <p>Hier findest du die ersten Skins, sobald sie verfügbar sind.</p>
+            </div>
+        );
+    return (
+        <ul className="sx-catalog-grid">
+            {items.map((texture) => (
+                <li key={texture.textureId}>
+                    <SkinTexturePreview texture={texture} />
+                    <p>
+                        {texture.width} × {texture.height} Pixel
+                    </p>
+                </li>
+            ))}
+        </ul>
+    );
+}
 
 export default function SkinCatalog() {
+    const [viewerOpen, setViewerOpen] = useState(false);
     const [cursors, setCursors] = useState(['']);
     const [retry, setRetry] = useState(0);
-    const [state, setState] = useState({ data: null, loading: true, error: '' });
+    const [state, setState] = useState({ loading: true });
     const cursor = cursors[cursors.length - 1];
+
     useEffect(() => {
-        const controller = new AbortController(); let active = true;
-        setState({ data: null, loading: true, error: '' });
-        skinApi.list(cursor, 12, controller.signal).then(data => active && setState({ data, loading: false, error: '' }))
-            .catch(error => { if (active && error.name !== 'AbortError') setState({ data: null, loading: false, error: error.message }); });
-        return () => { active = false; controller.abort(); };
+        const controller = new AbortController();
+        const { signal } = controller;
+        setState({ loading: true });
+        skinApi
+            .list(cursor, 12, signal)
+            .then((data) => {
+                if (!signal.aborted) setState({ data, loading: false });
+            })
+            .catch((error) => {
+                if (!signal.aborted)
+                    setState({ error: error?.message || 'Bitte versuche es später erneut.', loading: false });
+            });
+        return () => controller.abort();
     }, [cursor, retry]);
-    return <main className="min-h-[80vh] px-5 pb-24 pt-36 text-white sm:pt-44 lg:px-10"><div className="mx-auto max-w-6xl">
-        <p className="eyebrow">COMMUNITY · SKIN-BIBLIOTHEK</p>
-        <h1 className="mt-3 font-display text-4xl font-bold sm:text-6xl">Skin-Texturen entdecken</h1>
-        <p className="mt-5 max-w-3xl text-sm leading-7 text-zinc-400">Explizit veröffentlichte Texturen aus dem gemeinsamen Katalog. Identische Pixel werden nur einmal gespeichert. Die Bibliothek zeigt keine Herkunfts-UUIDs, Nutzernamen oder vermeintlichen Besitz.</p>
-        <p className="mt-2 text-xs text-zinc-500">Texturansicht, keine vollständige Minecraft-Skinhistorie. Auswahl oder Download ist keine Anmeldung und ändert keinen Minecraft-Skin.</p>
-        <div className="mt-8">
-            {state.loading ? <AdminPendingState title="Skin-Katalog wird geladen" />
-                : state.error ? <div role="alert" className="rounded-2xl border border-red-400/20 p-6 text-red-300"><p>{state.error}</p><button className="mt-4 text-orange-300" onClick={() => setRetry(value => value + 1)}>Erneut versuchen</button></div>
-                    : !state.data?.items.length ? <AdminEmptyState title="Noch keine veröffentlichten Texturen" text="Neue Inhalte bleiben Entwürfe, bis sie ausdrücklich veröffentlicht werden. Es läuft kein automatischer Skin-Crawler." />
-                        : <section className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Veröffentlichte Skins">
-                            {state.data.items.map(texture => <article key={texture.textureId} className="rounded-3xl border border-white/[.07] bg-[#111218] p-5">
-                                <SkinTexturePreview texture={texture} />
-                                <h2 className="mt-4 text-sm font-bold">{texture.width} × {texture.height} Pixel</h2>
-                                <p className="mt-2 break-all font-mono text-[10px] leading-5 text-zinc-500">{texture.textureId}</p>
-                                <p className="mt-2 text-xs text-zinc-500">{texture.hashVersion} · exakt dedupliziert</p>
-                            </article>)}
-                        </section>}
-        </div>
-        <nav className="mt-6 flex items-center justify-between gap-4" aria-label="Skin-Katalogseiten">
-            <button className="button-secondary" disabled={state.loading || cursors.length < 2} onClick={() => setCursors(values => values.slice(0, -1))}>Zurück</button>
-            <Link className="text-xs text-zinc-500 hover:text-orange-300" to="/community/feedback">Feedback</Link>
-            <button className="button-secondary" disabled={state.loading || !state.data?.nextCursor} onClick={() => setCursors(values => [...values, state.data.nextCursor])}>Weitere Texturen</button>
-        </nav>
-    </div></main>;
+
+    const next = state.data?.nextCursor;
+
+    return (
+        <main className="sx-catalog">
+            <PageHero
+                eyebrow="Community"
+                title={
+                    <>
+                        Skin-<span>Bibliothek</span>
+                    </>
+                }
+                description="Dreh deinen Minecraft-Skin in 3D, probiere beide Armbreiten aus und sieh dir an, wie er beim Gehen aussieht."
+                illustration="skin"
+            >
+                <button
+                    className="sx-btn sx-btn--primary sx-btn--lg"
+                    type="button"
+                    aria-haspopup="dialog"
+                    onClick={() => setViewerOpen(true)}
+                >
+                    <FaCube aria-hidden="true" /> Eigenen Skin ansehen
+                </button>
+                <p className="sx-catalog-privacy">
+                    <FaLock aria-hidden="true" /> Deine PNG bleibt auf deinem Gerät.
+                </p>
+            </PageHero>
+            <div className="sx-catalog-wrap">
+                <section aria-labelledby="skin-gallery-title" className="sx-catalog-gallery">
+                    <header>
+                        <h2 id="skin-gallery-title">Skin-Texturen entdecken</h2>
+                        <Link to="/community/feedback" className="sx-btn sx-btn--ghost sx-btn--sm">
+                            Feedback <FaArrowRight aria-hidden="true" />
+                        </Link>
+                    </header>
+                    <CatalogContent
+                        loading={state.loading}
+                        error={state.error}
+                        items={state.data?.items ?? []}
+                        retry={() => setRetry((value) => value + 1)}
+                    />
+                    {(cursors.length > 1 || next) && (
+                        <nav aria-label="Seiten der Skin-Bibliothek">
+                            <button
+                                className="sx-btn sx-btn--secondary sx-btn--sm"
+                                type="button"
+                                disabled={state.loading || cursors.length < 2}
+                                onClick={() => setCursors((values) => values.slice(0, -1))}
+                            >
+                                <FaArrowLeft aria-hidden="true" /> Zurück
+                            </button>
+                            <span>Seite {cursors.length}</span>
+                            <button
+                                className="sx-btn sx-btn--secondary sx-btn--sm"
+                                type="button"
+                                disabled={state.loading || !next}
+                                onClick={() => setCursors((values) => [...values, next])}
+                            >
+                                Weiter <FaArrowRight aria-hidden="true" />
+                            </button>
+                        </nav>
+                    )}
+                </section>
+            </div>
+            {viewerOpen && <LocalSkinViewer onClose={() => setViewerOpen(false)} />}
+        </main>
+    );
 }

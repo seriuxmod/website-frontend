@@ -1,14 +1,26 @@
 import { Link } from 'react-router-dom';
-import { FaComments } from 'react-icons/fa6';
+import { FiInbox } from 'react-icons/fi';
 import { useSocial } from '../lib/SocialContext.jsx';
-import { presenceLabels } from '../lib/presenceDisplay.js';
 
-export default function NavbarSocial() {
+export default function NavbarSocial({ mobile = false, onSelect }) {
     const { state } = useSocial();
-    if (!state.userId) return null;
-    return <Link to="/notifications" className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs text-orange-300 hover:bg-white/5"
-        title="Social-Eingang und globaler Status" aria-label={state.unreadCount == null ? 'Social-Eingang nicht verfügbar' : `Social-Eingang: ${state.unreadCount} ungelesen`}>
-        <FaComments /><span className="hidden lg:inline">{presenceLabels[state.ownPresence?.effectiveStatus] || 'Social nicht verfügbar'}</span>
-        {state.unreadCount > 0 && <b>{state.unreadCount > 99 ? '99+' : state.unreadCount}</b>}
-    </Link>;
+
+    return (
+        <Link
+            to="/notifications"
+            onClick={onSelect}
+            className={mobile ? 'mobile-nav-item flex items-center justify-between' : 'profile-menu-item'}
+        >
+            {!mobile && <FiInbox aria-hidden />}
+            <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                Social-Eingang
+                {state.unreadCount > 0 && (
+                    <b className="rounded-full bg-orange-500 px-2 py-0.5 text-xs text-white">
+                        {state.unreadCount > 99 ? '99+' : state.unreadCount}
+                        <span className="sr-only"> ungelesen</span>
+                    </b>
+                )}
+            </span>
+        </Link>
+    );
 }

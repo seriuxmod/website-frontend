@@ -1,3 +1,4 @@
+import PageHero from '../../components/PageHero.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import {
     FaArrowRight,
@@ -11,12 +12,17 @@ import {
     FaXmark
 } from 'react-icons/fa6';
 import { Link, useSearchParams } from 'react-router-dom';
+import SaveProduct from '../../components/SaveProduct.jsx';
+import useSavedProducts from '../../hooks/useSavedProducts.js';
+import { FiHeart } from 'react-icons/fi';
 import useStoreCart from '../../hooks/useStoreCart';
 import { isAuthenticated } from '../../lib/auth';
 import { formatStorePrice, storeApi } from '../../lib/storeApi';
 
 export default function StoreIndex() {
     const [state, setState] = useState({ loading: true, categories: [], products: [], config: null, error: '' });
+    const saved = useSavedProducts();
+    const [savedOnly, setSavedOnly] = useState(false);
     const [category, setCategory] = useState('');
     const [cartOpen, setCartOpen] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState(null);
@@ -50,7 +56,9 @@ export default function StoreIndex() {
         () => new Map(state.categories.map((item) => [item.id, item.name])),
         [state.categories]
     );
+    const savedCount = state.products.filter((product) => saved.has(product.id)).length;
     const products = state.products.filter((product) => {
+        if (savedOnly && !saved.has(product.id)) return false;
         if (category && product.categoryId !== category) return false;
         if (!query) return true;
         return [product.name, product.description, categoryNames.get(product.categoryId)]
@@ -74,39 +82,71 @@ export default function StoreIndex() {
     };
 
     return (
-        <main className="min-h-screen bg-[#090a0d] pb-24 pt-32 text-white sm:pt-36">
+        <main className="min-h-screen pb-24 text-white">
+            <PageHero
+                title={
+                    <>
+                        SeriuxMod <span>Shop</span>
+                    </>
+                }
+                description="Entdecke Cosmetics, Begleiter und Emotes für deinen Client."
+                illustration="shop"
+            />
             <section className="mx-auto max-w-7xl px-4 sm:px-6">
                 <div className="store-catalog-header">
-                    <div>
-                        <h1 className="font-display text-4xl font-bold tracking-tight">Shop</h1>
-                        <p className="mt-2 max-w-sm text-sm leading-6 text-zinc-400">
-                            Mach deinen Minecraft-Client einzigartig mit Cosmetics, Pets, Emotes und mehr.
-                        </p>
-                    </div>
-                    <div className="flex w-full flex-wrap items-center justify-end gap-3 lg:w-auto lg:flex-nowrap">
-                        <form className="store-catalog-search" onSubmit={submitSearch}>
-                            <FaMagnifyingGlass aria-hidden="true" />
-                            <input
-                                value={search}
-                                onChange={(event) => setSearch(event.target.value)}
-                                placeholder="Produkte suchen ..."
-                                aria-label="Produkte durchsuchen"
-                            />
-                            <button type="button" onClick={() => setCategory('')}>
-                                <FaBoxOpen /> Alle Produkte
-                            </button>
-                        </form>
-                        {isAuthenticated() && (
-                            <Link className="store-header-action hidden xl:inline-flex" to="/store/account">
-                                <FaBagShopping /> Meine Käufe
-                            </Link>
-                        )}
-                        <button className="store-header-cart" type="button" onClick={() => setCartOpen(true)}>
-                            <FaCartShopping /> Warenkorb <b>{cart.count}</b>
+                    <form className="store-catalog-search" onSubmit={submitSearch}>
+                        <FaMagnifyingGlass aria-hidden="true" />
+                        <input
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                            placeholder="Produkte suchen ..."
+                            aria-label="Produkte durchsuchen"
+                        />
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setSavedOnly(false);
+                                setCategory('');
+                                setSearch('');
+                                setSearchParams({});
+                            }}
+                        >
+                            <FaBoxOpen /> Alle Produkte
                         </button>
-                    </div>
+                    </form>
+                    {isAuthenticated() && (
+                        <Link className="store-header-action hidden xl:inline-flex" to="/store/account">
+                            <FaBagShopping /> Meine Käufe
+                        </Link>
+                    )}
+                    <button className="store-header-cart" type="button" onClick={() => setCartOpen(true)}>
+                        <FaCartShopping /> Warenkorb <b>{cart.count}</b>
+                    </button>
                 </div>
 
+                {state.config?.checkoutEnabled === false && (
+                    <p className="mt-5 text-sm text-orange-200">
+                        Du kannst den Katalog durchstöbern. Der Kauf ist zurzeit deaktiviert.
+                    </p>
+                )}
+                <div className="mt-5 flex flex-wrap items-center gap-3">
+                    <button
+                        className="sx-btn sx-btn--secondary sx-btn--sm"
+                        type="button"
+                        aria-pressed={savedOnly}
+                        disabled={!saved.available}
+                        onClick={() => setSavedOnly(!savedOnly)}
+                    >
+                        <FiHeart aria-hidden fill={savedOnly ? '#ff883e' : 'none'} />{' '}
+                        {savedOnly ? 'Alle anzeigen' : 'Merkliste'}
+                        {saved.available && !state.loading && !state.error && ' (' + savedCount + ')'}
+                    </button>
+                    <span className="text-xs text-zinc-400" role="status">
+                        {saved.available
+                            ? 'Die Merkliste bleibt in diesem Browser.'
+                            : 'Die Merkliste ist in diesem Browser nicht verfügbar.'}
+                    </span>
+                </div>
                 <div className="store-category-bar mt-5">
                     <div className="flex max-w-full gap-2 overflow-x-auto">
                         <button
@@ -159,12 +199,18 @@ export default function StoreIndex() {
                         <div>
                             <FaBoxOpen className="mx-auto text-4xl text-orange-400" />
                             <h3 className="mt-5 font-display text-2xl font-bold">
-                                {query ? 'Keine passenden Produkte' : 'Produkte werden vorbereitet'}
+                                {savedOnly && !savedCount
+                                    ? 'Deine Merkliste ist leer'
+                                    : query || savedOnly
+                                      ? 'Keine passenden Produkte'
+                                      : 'Produkte werden vorbereitet'}
                             </h3>
                             <p className="mt-3 max-w-md text-sm leading-6 text-zinc-500">
-                                {query
-                                    ? 'Versuche einen anderen Suchbegriff oder wähle eine andere Kategorie.'
-                                    : 'In dieser Kategorie sind noch keine veröffentlichten Produkte vorhanden.'}
+                                {savedOnly && !savedCount
+                                    ? 'Mit dem Herz auf einem Produkt kannst du es dir merken.'
+                                    : query || savedOnly
+                                      ? 'Versuche einen anderen Suchbegriff oder wähle eine andere Kategorie.'
+                                      : 'In dieser Kategorie sind noch keine veröffentlichten Produkte vorhanden.'}
                             </p>
                         </div>
                     </div>
@@ -173,6 +219,7 @@ export default function StoreIndex() {
                         {products.map((product) => (
                             <ProductCard
                                 product={product}
+                                saved={saved}
                                 key={product.id}
                                 onSelect={() => setSelectedProduct(product)}
                             />
@@ -205,13 +252,13 @@ export default function StoreIndex() {
     );
 }
 
-function ProductCard({ product, onSelect }) {
+function ProductCard({ product, onSelect, saved }) {
     return (
         <article className="group overflow-hidden rounded-3xl border border-white/[.07] bg-[#111218] transition hover:-translate-y-1 hover:border-orange-500/25">
-            <div className="relative grid h-52 place-items-center overflow-hidden bg-gradient-to-br from-orange-500/15 via-[#17191f] to-[#0b0c10]">
+            <div className="relative grid aspect-[5/3] place-items-center overflow-hidden bg-gradient-to-br from-orange-500/15 via-[#17191f] to-[#0b0c10]">
                 {product.imageUrl ? (
                     <img
-                        className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                        className="absolute inset-0 h-full w-full object-contain transition duration-500 group-hover:scale-[1.025]"
                         src={product.imageUrl}
                         alt=""
                     />
@@ -223,8 +270,11 @@ function ProductCard({ product, onSelect }) {
                 </span>
             </div>
             <div className="p-6">
-                <h3 className="font-display text-2xl font-bold">{product.name}</h3>
-                <p className="mt-3 line-clamp-3 min-h-[66px] text-sm leading-6 text-zinc-500">
+                <div className="flex items-center justify-between gap-2">
+                    <h3 className="font-display text-2xl font-bold">{product.name}</h3>
+                    <SaveProduct product={product} saved={saved} />
+                </div>
+                <p className="mt-3 line-clamp-3 min-h-[66px] text-sm leading-6 text-zinc-400">
                     {product.description || 'Eine digitale Erweiterung für deinen SeriuxMod-Account.'}
                 </p>
                 <div className="mt-6 flex items-center justify-between gap-4">

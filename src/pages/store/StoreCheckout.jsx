@@ -1,3 +1,4 @@
+import LibraryBackdrop from '../../components/LibraryBackdrop.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FaArrowLeft, FaCircleInfo, FaCreditCard, FaFloppyDisk, FaLock } from 'react-icons/fa6';
 import { Link, useNavigate } from 'react-router-dom';
@@ -113,24 +114,36 @@ export default function StoreCheckout() {
         }
     };
 
-    if (state.loading || state.error) return <main className="min-h-screen px-4 pb-24 pt-36 text-white"><div className="mx-auto max-w-4xl">
-        <h1 className="mb-6 font-display text-3xl font-bold">Checkout</h1>
-        {state.error ? <AdminUnavailableState text={state.error} onRetry={() => setRetry(value => value + 1)} /> : <AdminPendingState title="Katalog und Rechnungsdaten werden geladen" />}
-    </div></main>;
+    if (state.loading || state.error) {
+        return (
+            <main className="library-detail min-h-screen px-4 pb-24 pt-36 text-white">
+                <LibraryBackdrop />
+                <div className="mx-auto max-w-4xl">
+                    <h1 className="mb-6 font-display text-3xl font-bold">Checkout</h1>
+                    {state.error ? (
+                        <AdminUnavailableState text={state.error} onRetry={() => setRetry((value) => value + 1)} />
+                    ) : (
+                        <AdminPendingState title="Katalog und Rechnungsdaten werden geladen" />
+                    )}
+                </div>
+            </main>
+        );
+    }
 
     return (
-        <main className="min-h-screen bg-[#090a0d] px-4 pb-24 pt-32 text-white sm:px-6 sm:pt-36">
+        <main className="library-detail min-h-screen px-4 pb-24 pt-32 text-white sm:px-6 sm:pt-36">
+            <LibraryBackdrop />
             <div className="mx-auto max-w-6xl">
                 <Link
-                    className="inline-flex items-center gap-2 text-sm text-zinc-500 transition hover:text-orange-300"
+                    className="inline-flex items-center gap-2 text-sm text-zinc-200 transition hover:text-orange-300"
                     to="/store"
                 >
                     <FaArrowLeft /> Zurück zum Shop
                 </Link>
-                <div className="mt-7 grid gap-7 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
-                    <form className="forum-panel rounded-[30px] p-6 sm:p-9" onSubmit={submit}>
+                <div className="mt-7 grid grid-cols-1 gap-7 lg:grid-cols-[minmax(0,1fr)_380px] lg:items-start">
+                    <form className="forum-panel rounded-[30px] p-4 sm:p-9" onSubmit={submit}>
                         <p className="eyebrow">CHECKOUT</p>
-                        <h1 className="mt-3 font-display text-4xl font-bold tracking-[-.045em]">Rechnungsdaten</h1>
+                        <h1 className="mt-3 font-display text-3xl font-bold tracking-[-.045em] sm:text-4xl">Rechnungsdaten</h1>
                         <p className="mt-4 text-sm leading-7 text-zinc-500">
                             Diese Daten werden ausschließlich für Bestellabwicklung, Rechnung und steuerliche Nachweise
                             im Store-Service gespeichert.
@@ -256,7 +269,7 @@ export default function StoreCheckout() {
                         </div>
                     </form>
 
-                    <aside className="forum-panel rounded-[28px] p-6 lg:sticky lg:top-28">
+                    <aside className="forum-panel rounded-[28px] p-4 sm:p-6 lg:sticky lg:top-28">
                         <p className="eyebrow">BESTELLÜBERSICHT</p>
                         <div className="mt-5 space-y-4">
                             {lines.map((line) => (
@@ -315,7 +328,7 @@ export default function StoreCheckout() {
                             </div>
                         )}
                         <button
-                            className="forum-button-primary mt-5 w-full"
+                            className="forum-button-primary mt-5 w-full whitespace-normal"
                             disabled={
                                 !user ||
                                 saving || needsReview ||

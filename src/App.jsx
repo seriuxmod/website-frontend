@@ -1,11 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
+import LibraryBackdrop from './components/LibraryBackdrop.jsx';
 import Footer from './components/Footer';
 import ScrollToTopButton from './components/ScrollToTopButton';
 import useScrollToTop from './hooks/useScrollToTop';
 
 import Home from './pages/home/Home';
+import Client from './pages/client/Client';
 
 import Disclosure from './pages/legal/Disclosure';
 import Privacy from './pages/legal/Privacy';
@@ -20,6 +22,7 @@ import ForumTopic from './pages/forum/ForumTopic';
 import ForumAccount from './pages/forum/ForumAccount';
 import LegacyForumProfileRedirect from './pages/forum/LegacyForumProfileRedirect';
 import CommunityPage from './pages/community/CommunityPage';
+import CommunityHome from './pages/community/CommunityHome';
 import CommunityBlog from './pages/community/CommunityBlog';
 import CommunityFeedback from './pages/community/CommunityFeedback';
 import StoreIndex from './pages/store/StoreIndex';
@@ -49,6 +52,10 @@ const PublicServers = lazy(() => import('./pages/community/PublicServers.jsx'));
 
 export default function App() {
     useScrollToTop();
+    const isHomepage = useLocation().pathname === '/';
+    useEffect(() => {
+        if (!isHomepage) window.dispatchEvent(new Event('seriux-entry-cancel'));
+    }, [isHomepage]);
     const [session, setSession] = useState(getSessionGeneration);
     useEffect(() => {
         const changed = () => setSession(getSessionGeneration());
@@ -56,10 +63,11 @@ export default function App() {
         return () => window.removeEventListener('seriux-auth-changed', changed);
     }, []);
     return (
-        <div className="app-shell min-h-screen">
+        <div className={`app-shell min-h-screen ${isHomepage ? 'app-shell-home' : ''}`}>
             <Navbar key={`navbar-${session}`} />
             <Routes key={`routes-${session}`}>
                 <Route path="/" element={<Home />} exact />
+                <Route path="/client" element={<Client />} />
                 <Route path="/disclosure" element={<Disclosure />} exact />
                 <Route path="/privacy" element={<Privacy />} exact />
                 <Route path="/terms" element={<Terms />} exact />
@@ -75,9 +83,37 @@ export default function App() {
                 <Route path="/forum/account" element={<ForumAccount />} />
                 <Route path="/forum/user/:userId" element={<LegacyForumProfileRedirect />} />
                 <Route path="/store" element={<StoreIndex />} />
-                <Route path="/community/skins" element={<Suspense fallback={<main className="px-5 pb-24 pt-36"><AdminPendingState title="Skin-Bibliothek wird geöffnet" /></main>}><SkinCatalog /></Suspense>} />
+                <Route
+                    path="/community/skins"
+                    element={
+                        <Suspense
+                            fallback={
+                                <main className="library-detail min-h-screen px-5 pb-24 pt-36">
+                                    <LibraryBackdrop />
+                                    <AdminPendingState title="Skin-Bibliothek wird geöffnet" />
+                                </main>
+                            }
+                        >
+                            <SkinCatalog />
+                        </Suspense>
+                    }
+                />
                 <Route path="/skins" element={<Navigate to="/community/skins" replace />} />
-                <Route path="/community/servers" element={<Suspense fallback={<main className="px-5 pb-24 pt-36"><AdminPendingState title="Serververzeichnis wird geöffnet" /></main>}><PublicServers /></Suspense>} />
+                <Route
+                    path="/community/servers"
+                    element={
+                        <Suspense
+                            fallback={
+                                <main className="library-detail min-h-screen px-5 pb-24 pt-36">
+                                    <LibraryBackdrop />
+                                    <AdminPendingState title="Serververzeichnis wird geöffnet" />
+                                </main>
+                            }
+                        >
+                            <PublicServers />
+                        </Suspense>
+                    }
+                />
                 <Route path="/store/checkout" element={<StoreCheckout />} />
                 <Route path="/store/account" element={<StoreAccount />} />
                 <Route path="/admin" element={<AdminLayout />}>
@@ -118,7 +154,10 @@ export default function App() {
                     <Route path="commerce/fields" element={<AdminCommerceView module="fields" />} />
                     <Route path="commerce/coupons" element={<AdminCommerceView module="coupons" />} />
                     <Route path="commerce/orders" element={<AdminCommerceView module="orders" />} />
-                    <Route path="commerce/payment-methods" element={<AdminCommerceView module="payment-methods" />} />
+                    <Route
+                        path="commerce/payment-methods"
+                        element={<AdminCommerceView module="payment-methods" />}
+                    />
                     <Route path="commerce/settings" element={<AdminCommerceView module="commerce-settings" />} />
                     <Route path="users" element={<Navigate to="/admin/players" replace />} />
                     <Route path="forum" element={<Navigate to="/admin/forum/analytics" replace />} />
@@ -135,6 +174,7 @@ export default function App() {
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/players/:profileSlug" element={<PublicPlayerProfile />} />
                 <Route path="/:profileSlug" element={<PublicPlayerProfile />} />
+                <Route path="/community" element={<CommunityHome />} />
                 <Route path="/community/blog" element={<CommunityBlog />} />
                 <Route path="/community/blog/:slug" element={<CommunityBlog />} />
                 <Route path="/community/feedback" element={<CommunityFeedback />} />

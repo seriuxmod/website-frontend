@@ -1,0 +1,80 @@
+.sx-client {
+    display: flow-root;
+}
+
+.sx-client-intro :is(h1, p, .hub-link) {
+    text-shadow: 0 2px 10px #08080ccd;
+}
+
+.sx-client-intro h1 span {
+    text-shadow: none;
+}
+
+.sx-client-edition {
+    color: #ff9a57;
+    margin-bottom: 12px;
+    font-weight: 800;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+}
+
+.sx-client .sx-client-intro h1 {
+    font-size: clamp(42px, 5.2vw, 78px);
+    text-wrap: balance;
+}
+
+.sx-client-summary {
+    color: #d3d4db;
+    max-width: min(29em, 55%);
+    margin-block: 16px 27px;
+    font-size: clamp(16px, 1.28vw, 19px);
+    text-wrap: balance;
+}
+
+.sx-client-actions {
+    display: flex;
+    align-items: center;
+    gap: 18px 26px;
+    flex-wrap: wrap;
+}
+
+.sx-client .hub-client {
+    margin-top: clamp(20px, 2.7vw, 42px);
+}
+
+@media (max-width: 740px) {
+    .sx-client .sx-client-intro h1 {
+        font-size: clamp(30px, 8.6vw, 50px);
+    }
+
+    .sx-client-summary {
+        max-width: 31em;
+        margin-block: 12px 20px;
+    }
+
+    .sx-client-actions {
+        gap: 16px;
+    }
+
+    .sx-client-actions .sx-btn {
+        --sx-btn-height: 44px;
+        padding-inline: 16px;
+        font-size: 13px;
+    }
+}
+
+@media (max-width: 360px) {
+    .sx-client-actions {
+        gap: 12px;
+    }
+
+    .sx-client-actions .sx-btn {
+        padding-inline: 12px;
+    }
+
+    .sx-client .hub-categories .sx-btn {
+        gap: 5px;
+        white-space: normal;
+    }
+}

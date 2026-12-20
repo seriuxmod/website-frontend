@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
     FaArrowRightFromBracket,
     FaBagShopping,
@@ -13,7 +13,8 @@ import {
     FaUsers,
     FaXmark
 } from 'react-icons/fa6';
-import { Link, useLocation } from 'react-router-dom';
+import { FiArrowRight, FiLogIn, FiSearch, FiX } from 'react-icons/fi';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
     beginLogin,
     fetchAuthenticatedUser,
@@ -29,12 +30,37 @@ import {
     logout,
     refreshAuthenticatedSession
 } from '../lib/auth';
-import { communityItems } from '../config/community';
+import { communityLinks } from '../config/community';
 import { adminGroupIsActive, adminItemIsActive, adminNavigationGroups } from '../config/adminNavigation';
 import NavbarNotifications from './NavbarNotifications';
 import NavbarSocial from './NavbarSocial.jsx';
+import HubSearch from '../pages/home/HubSearch.jsx';
 import PlayerSearch from './PlayerSearch';
 import { publicProfilePath } from '../lib/profileRoutes';
+
+const publicSections = [
+    ['/', 'Startseite'],
+    ['/client', 'Client'],
+    ['/community/skins', 'Skins'],
+    ['/community/servers', 'Server'],
+    ['/store', 'Shop']
+];
+
+function SectionLinks({ mobile, onSelect }) {
+    return publicSections.map(([path, label]) => (
+        <NavLink
+            key={path}
+            to={path}
+            end={path === '/'}
+            onClick={onSelect}
+            className={({ isActive }) =>
+                mobile ? 'mobile-nav-item mobile-section-link' : isActive ? 'nav-item nav-item-active' : 'nav-item'
+            }
+        >
+            {label}
+        </NavLink>
+    ));
+}
 
 function canSeeAdminItem(user, item) {
     if (item.permissionAlternatives?.length) {
@@ -80,6 +106,18 @@ export default function Navbar() {
     const [unreadForumNotifications, setUnreadForumNotifications] = useState(0);
     const [profileContext, setProfileContext] = useState(null);
     const location = useLocation();
+    const isHomepage = location.pathname === '/';
+    const isAdminArea = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
+    const publicHeader = !isAdminArea;
+    const overlaysArtwork = isHomepage || /^\/(?:client|clans|community|store)(?:\/|$)/i.test(location.pathname);
+    const communityActive =
+        location.pathname === '/community' ||
+        communityLinks.some(({ to, slug }) => {
+            const path = to || '/community/' + slug;
+            return location.pathname === path || location.pathname.startsWith(path + '/');
+        });
+    const header = useRef(null);
+    const searchDialog = useRef(null);
     const searchRef = useRef(null);
     const communityRef = useRef(null);
     const adminNavigationRef = useRef(null);
@@ -137,6 +175,64 @@ export default function Navbar() {
         return () => window.removeEventListener('seriux-profile-context', updateProfileContext);
     }, [location.pathname]);
 
+    // A single composited layer follows scroll position, even on a direction change.
+    // Avoid toggling React state and restarting a colour transition at a threshold.
+    useLayoutEffect(() => {
+        const node = header.current;
+        if (!overlaysArtwork) return;
+        let frame = 0;
+        let previous = -1;
+        const paint = () => {
+            frame = 0;
+            const opacity = Math.max(0, Math.min(1, window.scrollY / 110));
+            if (previous !== opacity) node.style.setProperty('--nav-opacity', String(opacity));
+            previous = opacity;
+        };
+        const onScroll = () => {
+            if (!frame) frame = requestAnimationFrame(paint);
+        };
+        paint();
+        window.addEventListener('scroll', onScroll, { passive: true });
+        return () => {
+            cancelAnimationFrame(frame);
+            window.removeEventListener('scroll', onScroll);
+            node.style.removeProperty('--nav-opacity');
+        };
+    }, [overlaysArtwork]);
+
+    useEffect(() => {
+        searchDialog.current?.close();
+    }, [location.key]);
+
+    const desktopMenu = publicHeader && user ? 'xl' : 'lg';
+    const desktopGrid = desktopMenu === 'xl' ? 'xl:grid' : 'lg:grid';
+    useEffect(() => {
+        const desktop = window.matchMedia(desktopMenu === 'xl' ? '(min-width: 1280px)' : '(min-width: 1024px)');
+        const close = () => {
+            if (desktop.matches) setMobileOpen(false);
+            else setCommunityOpen(false);
+        };
+        close();
+        desktop.addEventListener('change', close);
+        return () => desktop.removeEventListener('change', close);
+    }, [desktopMenu]);
+
+    const focusSearch = useCallback(() => {
+        if (!publicHeader) {
+            searchRef.current?.focus();
+            return;
+        }
+        setMobileOpen(false);
+        setCommunityOpen(false);
+        setProfileOpen(false);
+        if (!isHomepage) searchDialog.current?.showModal();
+        const field = document.getElementById('hub-search-input');
+        if (!field) return;
+        field.focus({ preventScroll: true });
+        field.select();
+        if (isHomepage) requestAnimationFrame(() => field.scrollIntoView({ block: 'center' }));
+    }, [isHomepage, publicHeader]);
+
     useEffect(() => {
         const onPointerDown = (event) => {
             if (!communityRef.current?.contains(event.target)) setCommunityOpen(false);
@@ -147,11 +243,15 @@ export default function Navbar() {
             if (!profileRef.current?.contains(event.target)) setProfileOpen(false);
         };
         const onKeyDown = (event) => {
+            if (document.querySelector('dialog[open]')) return;
             if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
                 event.preventDefault();
-                searchRef.current?.focus();
+                focusSearch();
             }
             if (event.key === 'Escape') {
+                if (communityRef.current?.contains(document.activeElement)) {
+                    communityRef.current.querySelector('button')?.focus();
+                }
                 setCommunityOpen(false);
                 window.clearTimeout(adminMenuCloseTimerRef.current);
                 setAdminMenuOpen(null);
@@ -166,7 +266,7 @@ export default function Navbar() {
             document.removeEventListener('keydown', onKeyDown);
             window.clearTimeout(adminMenuCloseTimerRef.current);
         };
-    }, []);
+    }, [focusSearch]);
 
     useEffect(() => {
         document.body.style.overflow = mobileOpen ? 'hidden' : '';
@@ -219,24 +319,34 @@ export default function Navbar() {
         adminMenuCloseTimerRef.current = window.setTimeout(() => setAdminMenuOpen(null), 450);
     };
 
-    const isAdminArea = location.pathname === '/admin' || location.pathname.startsWith('/admin/');
     const showAdminNavigation = isAdminArea && isAdministrator(user);
     const visibleAdminNavigationGroups = adminNavigationFor(user);
 
     return (
         <header
-            className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-3 sm:px-6 ${profileContext?.visible ? 'pt-1 sm:pt-1' : 'pt-3 sm:pt-5'}`}
+            ref={header}
+            data-overlay={overlaysArtwork || undefined}
+            data-profile={profileContext?.visible || undefined}
+            data-account={publicHeader ? Boolean(user) : undefined}
+            data-menu-open={publicHeader ? mobileOpen : undefined}
+            className={`pointer-events-none fixed inset-x-0 top-0 z-50 px-3 sm:px-6 ${publicHeader ? 'site-header-home' : ''} ${profileContext?.visible ? 'pt-1 sm:pt-1' : 'pt-3 sm:pt-5'}`}
         >
             <nav
-                className={`liquid-nav pointer-events-auto mx-auto flex h-[74px] max-w-[1500px] items-center gap-3 px-4 sm:px-5 ${profileContext?.visible ? 'profile-nav-expanded' : ''}`}
+                className={`liquid-nav pointer-events-auto mx-auto flex h-[74px] max-w-[1500px] items-center gap-3 px-4 sm:px-5 ${publicHeader ? desktopGrid : ''} ${profileContext?.visible ? 'profile-nav-expanded' : ''}`}
                 aria-label="Hauptnavigation"
             >
                 <Link to="/" className="flex min-w-0 shrink-0 items-center" aria-label="SeriuxMod Startseite">
-                    <img
-                        className="h-11 w-[166px] object-contain object-left sm:w-[190px]"
-                        src="/seriuxmod-wordmark.png"
-                        alt="SeriuxMod"
-                    />
+                    {publicHeader ? (
+                        <span className="landing-wordmark">
+                            <img src="/seriuxmod-wordmark.png" alt="SeriuxMod" />
+                        </span>
+                    ) : (
+                        <img
+                            className="h-11 w-[166px] object-contain object-left sm:w-[190px]"
+                            src="/seriuxmod-wordmark.png"
+                            alt="SeriuxMod"
+                        />
+                    )}
                 </Link>
 
                 {showAdminNavigation ? (
@@ -361,36 +471,42 @@ export default function Navbar() {
                         })}
                     </div>
                 ) : !isAdminArea ? (
-                    <div className="ml-auto hidden items-center gap-1 lg:flex">
-                        <Link to="/" className={`nav-item ${location.pathname === '/' ? 'nav-item-active' : ''}`}>
-                            SeriuxMod
-                        </Link>
-                        <Link
-                            to="/forum"
-                            className={`nav-item ${location.pathname.startsWith('/forum') ? 'nav-item-active' : ''}`}
+                    <div
+                        className={`ml-auto hidden items-center gap-1 ${publicHeader ? 'hub-menu-links' : ''} ${desktopMenu === 'xl' ? 'xl:flex' : 'lg:flex'}`}
+                    >
+                        <SectionLinks onSelect={() => setCommunityOpen(false)} />
+                        <div
+                            ref={communityRef}
+                            className="nav-community relative flex items-center"
+                            onBlur={(event) => {
+                                if (!event.currentTarget.contains(event.relatedTarget)) setCommunityOpen(false);
+                            }}
                         >
-                            Forum
-                        </Link>
-                        <Link
-                            to="/store"
-                            className={`nav-item ${location.pathname.startsWith('/store') ? 'nav-item-active' : ''}`}
-                        >
-                            Shop
-                        </Link>
-                        <div ref={communityRef} className="relative">
+                            <Link
+                                to="/community"
+                                aria-current={location.pathname === '/community' ? 'page' : undefined}
+                                className={`nav-item ${communityActive ? 'nav-item-active' : ''}`}
+                                onClick={() => setCommunityOpen(false)}
+                            >
+                                Community
+                            </Link>
                             <button
                                 type="button"
-                                className={`nav-item flex items-center gap-2 ${communityOpen || location.pathname.startsWith('/community/') ? 'nav-item-active' : ''}`}
+                                className="nav-community-toggle"
+                                aria-label="Community-Menü"
                                 onClick={() => setCommunityOpen((current) => !current)}
                                 aria-expanded={communityOpen}
+                                aria-controls="public-community-menu"
                             >
-                                Community{' '}
                                 <FaChevronDown
                                     className={`text-[10px] transition ${communityOpen ? 'rotate-180' : ''}`}
                                 />
                             </button>
                             {communityOpen && (
-                                <div className="liquid-menu absolute left-1/2 top-full mt-3 w-[570px] -translate-x-1/2 rounded-2xl p-3">
+                                <div
+                                    id="public-community-menu"
+                                    className="landing-public-menu liquid-menu absolute left-1/2 top-full mt-3 w-[570px] -translate-x-1/2 rounded-2xl p-3"
+                                >
                                     <div className="px-3 pb-3 pt-1">
                                         <b className="block text-sm text-white">Community</b>
                                         <span className="mt-1 block text-[11px] text-zinc-500">
@@ -398,13 +514,14 @@ export default function Navbar() {
                                         </span>
                                     </div>
                                     <div className="grid grid-cols-2 gap-1">
-                                        {communityItems.map((item) => {
+                                        {communityLinks.map((item) => {
                                             const Icon = item.icon;
                                             return (
                                                 <Link
                                                     key={item.slug}
                                                     to={item.to || `/community/${item.slug}`}
                                                     className="community-dropdown-item"
+                                                    onClick={() => setCommunityOpen(false)}
                                                 >
                                                     <span className="community-nav-icon">
                                                         <Icon />
@@ -423,94 +540,119 @@ export default function Navbar() {
                     </div>
                 ) : null}
 
-                <PlayerSearch
-                    ref={searchRef}
-                    className="ml-auto hidden min-w-0 flex-1 lg:block lg:max-w-[300px] xl:max-w-[390px]"
-                />
+                <div className={publicHeader ? 'hub-actions' : 'contents'}>
+                    {publicHeader ? (
+                        <button
+                            className="sx-btn sx-btn--ghost hub-find"
+                            type="button"
+                            onClick={focusSearch}
+                            aria-controls={isHomepage ? 'hub-search-input' : 'nav-search'}
+                            aria-haspopup={isHomepage ? undefined : 'dialog'}
+                            aria-label="Schnellsuche öffnen"
+                            aria-keyshortcuts="Control+k Meta+k"
+                            title="Suchen (Strg oder ⌘ + K)"
+                        >
+                            <FiSearch aria-hidden />
+                            <span>Schnellsuche</span>
+                            <kbd aria-hidden>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Strg K'}</kbd>
+                        </button>
+                    ) : (
+                        <PlayerSearch
+                            ref={searchRef}
+                            className="ml-auto hidden min-w-0 flex-1 lg:block lg:max-w-[300px] xl:max-w-[390px]"
+                        />
+                    )}
 
-                <NavbarNotifications user={user} onUnreadChange={setUnreadForumNotifications} />
-                <NavbarSocial />
+                    <NavbarNotifications user={user} onUnreadChange={setUnreadForumNotifications} />
 
-                {user ? (
-                    <div ref={profileRef} className="relative ml-1 hidden sm:block">
+                    {user ? (
+                        <div ref={profileRef} className="relative ml-1 hidden sm:block">
+                            <button
+                                type="button"
+                                onClick={() => setProfileOpen((current) => !current)}
+                                className="profile-trigger flex h-12 items-center gap-3 rounded-2xl px-2.5 pr-4"
+                                aria-expanded={profileOpen}
+                            >
+                                <img
+                                    className="h-8 w-8 rounded-lg bg-zinc-900 object-cover [image-rendering:pixelated]"
+                                    src={user.avatarUrl}
+                                    alt=""
+                                />
+                                <span className="max-w-32 truncate text-sm font-bold text-white">{user.username}</span>
+                                <FaChevronDown
+                                    className={`text-[10px] text-zinc-500 transition ${profileOpen ? 'rotate-180' : ''}`}
+                                />
+                            </button>
+                            {profileOpen && (
+                                <div className="landing-public-menu liquid-menu absolute right-0 top-full mt-3 w-56 rounded-2xl p-2">
+                                    <Link to={publicProfilePath(user)} className="profile-menu-item">
+                                        <FaUser /> Öffentliches Profil
+                                    </Link>
+                                    <Link to="/me" className="profile-menu-item">
+                                        <FaUser /> Meine persönliche Ansicht
+                                    </Link>
+                                    <Link to="/forum/account" className="profile-menu-item">
+                                        <FaBell />
+                                        <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
+                                            Mein Forum
+                                            {unreadForumNotifications > 0 && (
+                                                <b className="grid min-w-5 place-items-center rounded-full bg-orange-500 px-1.5 py-0.5 text-[10px] text-white">
+                                                    {unreadForumNotifications > 99 ? '99+' : unreadForumNotifications}
+                                                </b>
+                                            )}
+                                        </span>
+                                    </Link>
+                                    <Link to="/store/account" className="profile-menu-item">
+                                        <FaBagShopping /> Meine Käufe
+                                    </Link>
+                                    <NavbarSocial onSelect={() => setProfileOpen(false)} />
+                                    <Link to="/friends" className="profile-menu-item">
+                                        <FaUsers /> Freunde &amp; Partys
+                                    </Link>
+                                    <Link to="/me/settings/security" className="profile-menu-item">
+                                        <FaKey /> Sicherheit
+                                    </Link>
+                                    {isAdministrator(user) && (
+                                        <Link to="/admin" className="profile-menu-item">
+                                            <FaShieldHalved /> Administration
+                                        </Link>
+                                    )}
+                                    <button
+                                        type="button"
+                                        onClick={signOut}
+                                        disabled={logoutPending}
+                                        className="profile-menu-item w-full text-red-300 hover:text-red-200"
+                                    >
+                                        <FaArrowRightFromBracket /> {logoutPending ? 'Wird abgemeldet …' : 'Abmelden'}
+                                    </button>
+                                </div>
+                            )}
+                        </div>
+                    ) : (
                         <button
                             type="button"
-                            onClick={() => setProfileOpen((current) => !current)}
-                            className="profile-trigger flex h-12 items-center gap-3 rounded-2xl px-2.5 pr-4"
-                            aria-expanded={profileOpen}
+                            onClick={() => beginLogin()}
+                            className={`login-button ml-1 ${publicHeader ? 'inline-flex' : 'hidden sm:inline-flex'}`}
                         >
-                            <img
-                                className="h-8 w-8 rounded-lg bg-zinc-900 object-cover [image-rendering:pixelated]"
-                                src={user.avatarUrl}
-                                alt=""
-                            />
-                            <span className="max-w-32 truncate text-sm font-bold text-white">{user.username}</span>
-                            <FaChevronDown
-                                className={`text-[10px] text-zinc-500 transition ${profileOpen ? 'rotate-180' : ''}`}
-                            />
+                            {publicHeader ? (
+                                <>
+                                    <FiLogIn aria-hidden /> Anmelden
+                                </>
+                            ) : (
+                                <>
+                                    <FaRightToBracket className="text-base" /> Login
+                                </>
+                            )}
                         </button>
-                        {profileOpen && (
-                            <div className="liquid-menu absolute right-0 top-full mt-3 w-56 rounded-2xl p-2">
-                                <Link
-                                    to={publicProfilePath(user)}
-                                    className="profile-menu-item"
-                                >
-                                    <FaUser /> Öffentliches Profil
-                                </Link>
-                                <Link to="/me" className="profile-menu-item">
-                                    <FaUser /> Meine persönliche Ansicht
-                                </Link>
-                                <Link to="/forum/account" className="profile-menu-item">
-                                    <FaBell />
-                                    <span className="flex min-w-0 flex-1 items-center justify-between gap-3">
-                                        Mein Forum
-                                        {unreadForumNotifications > 0 && (
-                                            <b className="grid min-w-5 place-items-center rounded-full bg-orange-500 px-1.5 py-0.5 text-[10px] text-white">
-                                                {unreadForumNotifications > 99 ? '99+' : unreadForumNotifications}
-                                            </b>
-                                        )}
-                                    </span>
-                                </Link>
-                                <Link to="/store/account" className="profile-menu-item">
-                                    <FaBagShopping /> Meine Käufe
-                                </Link>
-                                <Link to="/friends" className="profile-menu-item">
-                                    <FaUsers /> Freunde &amp; Partys
-                                </Link>
-                                <Link to="/me/settings/security" className="profile-menu-item">
-                                    <FaKey /> Sicherheit
-                                </Link>
-                                {isAdministrator(user) && (
-                                    <Link to="/admin" className="profile-menu-item">
-                                        <FaShieldHalved /> Administration
-                                    </Link>
-                                )}
-                                <button
-                                    type="button"
-                                    onClick={signOut}
-                                    disabled={logoutPending}
-                                    className="profile-menu-item w-full text-red-300 hover:text-red-200"
-                                >
-                                    <FaArrowRightFromBracket /> {logoutPending ? 'Wird abgemeldet …' : 'Abmelden'}
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                ) : (
-                    <button
-                        type="button"
-                        onClick={() => beginLogin()}
-                        className="login-button ml-1 hidden h-12 items-center gap-2 rounded-2xl px-5 text-sm font-extrabold sm:flex"
-                    >
-                        <FaRightToBracket className="text-base" /> Login
-                    </button>
-                )}
+                    )}
+                </div>
 
                 <button
                     type="button"
-                    className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[.05] text-lg text-white lg:hidden"
+                    className={`landing-menu-toggle grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[.05] text-lg text-white ${desktopMenu === 'xl' ? 'xl:hidden' : 'lg:hidden'}`}
                     onClick={() => setMobileOpen((current) => !current)}
                     aria-expanded={mobileOpen}
+                    aria-controls="main-mobile-menu"
                     aria-label={mobileOpen ? 'Menü schließen' : 'Menü öffnen'}
                 >
                     {mobileOpen ? <FaXmark /> : <FaBars />}
@@ -551,14 +693,16 @@ export default function Navbar() {
             )}
 
             <div
-                className={`pointer-events-auto fixed inset-0 z-[-1] overflow-y-auto bg-[#06070a]/75 px-3 pb-6 pt-[98px] backdrop-blur-xl transition duration-300 lg:hidden ${mobileOpen ? 'visible opacity-100' : 'invisible opacity-0'}`}
+                className={`landing-mobile-backdrop pointer-events-auto fixed inset-0 z-[-1] overflow-y-auto bg-[#06070a]/75 px-3 pb-6 pt-[98px] backdrop-blur-xl transition duration-300 ${desktopMenu === 'xl' ? 'xl:hidden' : 'lg:hidden'} ${mobileOpen ? 'visible opacity-100' : 'invisible opacity-0'}`}
+                id="main-mobile-menu"
+                inert={!mobileOpen ? true : undefined}
                 onClick={() => setMobileOpen(false)}
             >
                 <div
-                    className={`liquid-menu mx-auto max-w-lg rounded-[26px] p-3 transition duration-300 ${mobileOpen ? 'translate-y-0 scale-100' : '-translate-y-3 scale-95'}`}
+                    className={`landing-mobile-menu liquid-menu mx-auto max-w-lg rounded-[26px] p-3 transition duration-300 ${mobileOpen ? 'translate-y-0 scale-100' : '-translate-y-3 scale-95'}`}
                     onClick={(event) => event.stopPropagation()}
                 >
-                    <PlayerSearch mobile className="mb-3" />
+                    {!publicHeader && <PlayerSearch mobile className="mb-3" />}
                     <div className="grid gap-1">
                         {showAdminNavigation ? (
                             <>
@@ -618,23 +762,20 @@ export default function Navbar() {
                             </>
                         ) : !isAdminArea ? (
                             <>
-                                <Link className="mobile-nav-item" to="/">
-                                    SeriuxMod
-                                </Link>
-                                <Link className="mobile-nav-item" to="/forum">
-                                    Forum
-                                </Link>
-                                <Link className="mobile-nav-item" to="/store">
-                                    Shop
-                                </Link>
-                                <p className="px-4 pb-1 pt-4 text-[10px] font-extrabold uppercase tracking-[.2em] text-orange-400">
-                                    Community
-                                </p>
-                                {communityItems.map((item) => {
+                                <SectionLinks mobile onSelect={() => setMobileOpen(false)} />
+                                <NavLink
+                                    to="/community"
+                                    className="mobile-community-heading"
+                                    onClick={() => setMobileOpen(false)}
+                                >
+                                    Community <FiArrowRight aria-hidden />
+                                </NavLink>
+                                {communityLinks.map((item) => {
                                     const Icon = item.icon;
                                     return (
                                         <Link
                                             className="mobile-nav-item flex items-center gap-3"
+                                            onClick={() => setMobileOpen(false)}
                                             to={item.to || `/community/${item.slug}`}
                                             key={item.slug}
                                         >
@@ -643,7 +784,13 @@ export default function Navbar() {
                                             </span>
                                             <span>
                                                 <b className="block text-sm">{item.label}</b>
-                                                <small className="block text-[10px] font-normal text-zinc-600">
+                                                <small
+                                                    className={
+                                                        publicHeader
+                                                            ? 'block'
+                                                            : 'block text-[10px] font-normal text-zinc-600'
+                                                    }
+                                                >
                                                     {item.description}
                                                 </small>
                                             </span>
@@ -663,13 +810,12 @@ export default function Navbar() {
                                 />
                                 <b>{user.username}</b>
                             </div>
-                            <Link
-                                className="mobile-nav-item"
-                                to={publicProfilePath(user)}
-                            >
+                            <Link className="mobile-nav-item" to={publicProfilePath(user)}>
                                 Öffentliches Profil
                             </Link>
-                            <Link className="mobile-nav-item" to="/me">Meine persönliche Ansicht</Link>
+                            <Link className="mobile-nav-item" to="/me">
+                                Meine persönliche Ansicht
+                            </Link>
                             <Link className="mobile-nav-item flex items-center justify-between" to="/forum/account">
                                 Mein Forum
                                 {unreadForumNotifications > 0 && (
@@ -681,6 +827,7 @@ export default function Navbar() {
                             <Link className="mobile-nav-item" to="/store/account">
                                 Meine Käufe
                             </Link>
+                            <NavbarSocial mobile onSelect={() => setMobileOpen(false)} />
                             <Link className="mobile-nav-item" to="/friends">
                                 Freunde &amp; Partys
                             </Link>
@@ -701,17 +848,36 @@ export default function Navbar() {
                                 {logoutPending ? 'Wird abgemeldet …' : 'Abmelden'}
                             </button>
                         </div>
-                    ) : (
-                        <button
-                            type="button"
-                            onClick={() => beginLogin()}
-                            className="login-button mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl px-5 text-sm font-extrabold"
-                        >
+                    ) : !publicHeader ? (
+                        <button type="button" onClick={() => beginLogin()} className="login-button mt-3 flex w-full">
                             <FaRightToBracket /> Login
                         </button>
-                    )}
+                    ) : null}
                 </div>
             </div>
+            {publicHeader && !isHomepage && (
+                <dialog
+                    ref={searchDialog}
+                    id="nav-search"
+                    className="hub-search-dialog pointer-events-auto"
+                    aria-label="Spieler, Skins oder Server suchen"
+                    onClick={(event) => {
+                        if (event.target === event.currentTarget) searchDialog.current.close();
+                    }}
+                >
+                    <div className="hub-search-panel">
+                        <HubSearch key={location.key} />
+                        <button
+                            type="button"
+                            className="sx-btn sx-btn--ghost sx-btn--icon"
+                            aria-label="Suche schließen"
+                            onClick={() => searchDialog.current.close()}
+                        >
+                            <FiX aria-hidden />
+                        </button>
+                    </div>
+                </dialog>
+            )}
         </header>
     );
 }

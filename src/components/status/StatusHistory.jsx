@@ -141,7 +141,7 @@ export default function StatusHistory({ regionId, updatedAt }) {
                 </div>
                 <div role="group" aria-label="Zeitraum" className="flex flex-wrap gap-1">
                     {ranges.map(([range, label]) => (
-                        <button key={range} type="button" className={`px-3 py-2 text-xs ${range === days ? 'button-primary' : 'button-secondary'}`}
+                        <button key={range} type="button" className={`sx-btn sx-btn--sm ${range === days ? 'sx-btn--primary' : 'sx-btn--ghost'}`}
                             aria-pressed={range === days} onClick={() => setDays(range)}>{label}</button>
                     ))}
                 </div>

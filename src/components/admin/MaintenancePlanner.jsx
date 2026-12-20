@@ -101,8 +101,8 @@ function Editor({ draft, scopes, busy, onClose, onSave, blocked }) {
             </fieldset>
             {(blocked || error) && <p className="mt-4 text-sm text-red-300" role="alert">{blocked || error}</p>}
             <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-white/[.07] pt-5">
-                <button type="button" className="admin-forum-secondary" disabled={busy} onClick={onClose}>Abbrechen</button>
-                <button type="submit" className="admin-forum-primary" disabled={busy || Boolean(blocked)}>
+                <button type="button" className="sx-btn sx-btn--secondary sx-btn--sm" disabled={busy} onClick={onClose}>Abbrechen</button>
+                <button type="submit" className="sx-btn sx-btn--primary sx-btn--sm" disabled={busy || Boolean(blocked)}>
                     {busy ? 'Wird gespeichert …' : draft.revision ? 'Änderungen veröffentlichen' : 'Ankündigung veröffentlichen'}
                 </button>
             </div>
@@ -159,9 +159,9 @@ export default function MaintenancePlanner({ summary, onRefresh, stale }) {
                     <h3 className="mt-2 font-display text-xl font-bold">Wartungsarbeiten</h3>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                    <Link className="button-secondary px-3 py-2 text-xs" to="/status">Status und Verlauf ansehen →</Link>
+                    <Link className="sx-btn sx-btn--ghost sx-btn--sm" to="/status">Status und Verlauf ansehen →</Link>
                     {!draft && scopes.length > 0 && (
-                        <button type="button" className="admin-forum-primary" disabled={busy || unavailable}
+                        <button type="button" className="sx-btn sx-btn--primary sx-btn--sm" disabled={busy || unavailable}
                             onClick={() => edit({ id: crypto.randomUUID(), revision: 0 })}>
                             <FaCalendarPlus aria-hidden="true" /> Wartung ankündigen
                         </button>
@@ -179,9 +179,9 @@ export default function MaintenancePlanner({ summary, onRefresh, stale }) {
                     : windows.map(item => (
                         <MaintenanceNotice key={item.id} item={item}>
                             <div className="mt-3 flex flex-wrap items-center gap-2">
-                                <button type="button" className="admin-forum-secondary" disabled={busy || Boolean(draft)}
+                                <button type="button" className="sx-btn sx-btn--secondary sx-btn--sm" disabled={busy || Boolean(draft)}
                                     onClick={() => edit(item)}>Bearbeiten</button>
-                                <button type="button" className="admin-forum-danger" disabled={busy || Boolean(draft)}
+                                <button type="button" className="sx-btn sx-btn--danger sx-btn--sm" disabled={busy || Boolean(draft)}
                                     onClick={() => cancel(item)}>{item.state === 'ACTIVE' ? 'Jetzt beenden' : 'Absagen'}</button>
                             </div>
                         </MaintenanceNotice>

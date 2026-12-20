@@ -1,14 +1,24 @@
+import { FiRss, FiUsers } from 'react-icons/fi';
 import { FaAt, FaCircleQuestion, FaLightbulb, FaMedal, FaPalette, FaServer } from 'react-icons/fa6';
 
 export const communityItems = [
     {
-        slug: 'servers', label: 'Server', description: 'Freigegebene Minecraft-Server entdecken', icon: FaServer,
-        eyebrow: 'SERVERVERZEICHNIS', title: 'Minecraft-Server entdecken',
-        copy: 'Öffentliche Einträge aus dem Social-Katalog.', features: ['Freigegebene Einträge', 'Optionale Spielerzahlen']
+        slug: 'servers',
+        label: 'Server',
+        description: 'Freigegebene Minecraft-Server entdecken',
+        icon: FaServer,
+        eyebrow: 'SERVERVERZEICHNIS',
+        title: 'Minecraft-Server entdecken',
+        copy: 'Öffentliche Einträge aus dem Social-Katalog.',
+        features: ['Freigegebene Einträge', 'Optionale Spielerzahlen']
     },
     {
-        slug: 'skins', label: 'Skins', description: 'Veröffentlichte Skin-Texturen entdecken', icon: FaPalette,
-        eyebrow: 'GEMEINSAME BIBLIOTHEK', title: 'Skin-Texturen entdecken',
+        slug: 'skins',
+        label: 'Skins',
+        description: 'Veröffentlichte Skin-Texturen entdecken',
+        icon: FaPalette,
+        eyebrow: 'GEMEINSAME BIBLIOTHEK',
+        title: 'Skin-Texturen entdecken',
         copy: 'Explizit veröffentlichte, exakt deduplizierte Texturen ohne öffentliche Herkunftsbezüge.',
         features: ['Veröffentlichter Katalog', 'Exakte Pixelidentität', 'Keine öffentlichen Herkunfts-UUIDs']
     },
@@ -52,8 +62,14 @@ export const communityItems = [
         title: 'Antworten, wenn du sie brauchst.',
         copy: 'Finde Anleitungen für Launcher, Webseite und Client oder stelle deine Frage direkt im Support-Forum.',
         features: ['Launcher-Hilfe', 'Account-Support', 'Community-Antworten'],
-        cta: { label: 'Support-Forum öffnen', to: '/forum/demo-support' }
+        cta: { label: 'Forum öffnen', to: '/forum' }
     }
 ];
 
 export const communityPageBySlug = Object.fromEntries(communityItems.map((item) => [item.slug, item]));
+
+export const communityLinks = [
+    { slug: 'clans', to: '/clans', label: 'Clans', description: 'Öffentliche Clans finden', icon: FiUsers },
+    { slug: 'blog', to: '/community/blog', label: 'Neuigkeiten', description: 'Beiträge vom Team lesen', icon: FiRss },
+    ...communityItems.filter((item) => item.slug !== 'servers' && item.slug !== 'skins')
+];

@@ -1,3 +1,4 @@
+import PageHero from '../../components/PageHero.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDebouncedValue } from '@tanstack/react-pacer';
@@ -18,15 +19,30 @@ const date = value => value ? new Date(value).toLocaleString('de-DE') : 'nicht v
 export default function SocialWorkspace({ initialTab = 'clans' }) {
     const { state, session } = useSocial();
     // Remount all private inputs/drafts on an account or terminal-session change.
-    return <ForumShell eyebrow="SERIUXMOD SOCIAL" title="Gemeinsam statt allein."
-        description="Freunde und Chat verbinden Website, Launcher und Client. Deine Party bleibt hier eine Übersicht."
-        rootBreadcrumb={{ label: 'Social' }}>
+    const content = <>
         <nav className="forum-panel mb-6 flex flex-wrap gap-2 rounded-2xl p-2" aria-label="Social-Bereiche">
             {tabs.map(([key, label, to, Icon]) => <Link key={key} to={to} aria-current={key === initialTab ? 'page' : undefined}
                 className={`flex items-center gap-2 rounded-xl px-4 py-3 text-sm font-bold ${key === initialTab ? 'bg-orange-500 text-white' : 'text-zinc-400 hover:bg-white/5'}`}><Icon />{label}</Link>)}
         </nav>
         <Workspace key={`${state.userId}:${state.connection === 'unauthenticated' || state.connection === 'forbidden'}`} state={state} session={session} section={initialTab} />
-    </ForumShell>;
+    </>;
+
+    if (initialTab === 'clans') {
+        return (
+            <main className="min-h-screen pb-24 text-white">
+                <PageHero
+                    eyebrow="Community"
+                    title={<>Minecraft <span>Clans</span></>}
+                    description="Entdecke öffentliche Clans und finde Mitspieler für deine nächste Runde."
+                />
+                <div className="mx-auto mt-5 w-[90%] max-w-7xl">{content}</div>
+            </main>
+        );
+    }
+
+    return <ForumShell eyebrow="SERIUXMOD SOCIAL" title="Gemeinsam statt allein."
+        description="Freunde und Chat verbinden Website, Launcher und Client. Deine Party bleibt hier eine Übersicht."
+        rootBreadcrumb={{ label: 'Social' }}>{content}</ForumShell>;
 }
 
 function Workspace({ state, session, section }) {
