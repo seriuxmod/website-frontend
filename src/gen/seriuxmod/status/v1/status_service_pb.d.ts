@@ -4,7 +4,7 @@
 
 import type { GenFile, GenService } from "@bufbuild/protobuf/codegenv2";
 import type { EmptySchema } from "@bufbuild/protobuf/wkt";
-import type { AdminStatusSummarySchema, GetRegionSummaryRequestSchema, ListIncidentsResponseSchema, ListRegionsResponseSchema, RegionStatusSummarySchema, ScaleServiceRequestSchema, ScaleServiceResponseSchema, StatusSummarySchema } from "./status_model_pb.js";
+import type { AdminStatusSummarySchema, CancelMaintenanceRequestSchema, GetRegionSummaryRequestSchema, GetStatusHistoryRequestSchema, ListIncidentsResponseSchema, ListRegionsResponseSchema, MaintenanceWindowSchema, RegionStatusSummarySchema, SaveMaintenanceRequestSchema, ScaleServiceRequestSchema, ScaleServiceResponseSchema, StatusHistorySchema, StatusSummarySchema } from "./status_model_pb.js";
 
 /**
  * Describes the file seriuxmod/status/v1/status_service.proto.
@@ -62,6 +62,30 @@ export declare const StatusService: GenService<{
     methodKind: "unary";
     input: typeof ScaleServiceRequestSchema;
     output: typeof ScaleServiceResponseSchema;
+  },
+  /**
+   * @generated from rpc seriuxmod.status.v1.StatusService.GetStatusHistory
+   */
+  getStatusHistory: {
+    methodKind: "unary";
+    input: typeof GetStatusHistoryRequestSchema;
+    output: typeof StatusHistorySchema;
+  },
+  /**
+   * @generated from rpc seriuxmod.status.v1.StatusService.SaveMaintenance
+   */
+  saveMaintenance: {
+    methodKind: "unary";
+    input: typeof SaveMaintenanceRequestSchema;
+    output: typeof MaintenanceWindowSchema;
+  },
+  /**
+   * @generated from rpc seriuxmod.status.v1.StatusService.CancelMaintenance
+   */
+  cancelMaintenance: {
+    methodKind: "unary";
+    input: typeof CancelMaintenanceRequestSchema;
+    output: typeof MaintenanceWindowSchema;
   },
 }>;
 

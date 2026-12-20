@@ -161,6 +161,16 @@ export declare type StatusSummary = Message<"seriuxmod.status.v1.StatusSummary">
    * @generated from field: repeated seriuxmod.status.v1.RegionStatusSummary regions = 8;
    */
   regions: RegionStatusSummary[];
+
+  /**
+   * @generated from field: repeated seriuxmod.status.v1.MaintenanceWindow maintenance = 9;
+   */
+  maintenance: MaintenanceWindow[];
+
+  /**
+   * @generated from field: bool maintenance_unavailable = 10;
+   */
+  maintenanceUnavailable: boolean;
 };
 
 /**
@@ -289,6 +299,16 @@ export declare type RegionStatusSummary = Message<"seriuxmod.status.v1.RegionSta
    * @generated from field: repeated seriuxmod.status.v1.Incident incidents = 8;
    */
   incidents: Incident[];
+
+  /**
+   * @generated from field: repeated seriuxmod.status.v1.MaintenanceWindow maintenance = 9;
+   */
+  maintenance: MaintenanceWindow[];
+
+  /**
+   * @generated from field: bool maintenance_unavailable = 10;
+   */
+  maintenanceUnavailable: boolean;
 };
 
 /**
@@ -1015,6 +1035,21 @@ export declare type AdminStatusSummary = Message<"seriuxmod.status.v1.AdminStatu
    * @generated from field: repeated seriuxmod.status.v1.Incident incidents = 10;
    */
   incidents: Incident[];
+
+  /**
+   * @generated from field: repeated seriuxmod.status.v1.MaintenanceWindow maintenance = 11;
+   */
+  maintenance: MaintenanceWindow[];
+
+  /**
+   * @generated from field: repeated seriuxmod.status.v1.MaintenanceScope maintenance_scopes = 12;
+   */
+  maintenanceScopes: MaintenanceScope[];
+
+  /**
+   * @generated from field: bool maintenance_unavailable = 13;
+   */
+  maintenanceUnavailable: boolean;
 };
 
 /**
@@ -1079,6 +1114,289 @@ export declare type ScaleServiceResponse = Message<"seriuxmod.status.v1.ScaleSer
  * Use `create(ScaleServiceResponseSchema)` to create a new message.
  */
 export declare const ScaleServiceResponseSchema: GenMessage<ScaleServiceResponse>;
+
+/**
+ * Scope IDs are supplied by GetAdminSummary. A window applies to the union
+ * of its targets. Times are UTC instants, inclusive start and exclusive end.
+ *
+ * @generated from message seriuxmod.status.v1.MaintenanceScope
+ */
+export declare type MaintenanceScope = Message<"seriuxmod.status.v1.MaintenanceScope"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string label = 2;
+   */
+  label: string;
+
+  /**
+   * ALL, GROUP, SERVICE, WEBSITE
+   *
+   * @generated from field: string kind = 3;
+   */
+  kind: string;
+};
+
+/**
+ * Describes the message seriuxmod.status.v1.MaintenanceScope.
+ * Use `create(MaintenanceScopeSchema)` to create a new message.
+ */
+export declare const MaintenanceScopeSchema: GenMessage<MaintenanceScope>;
+
+/**
+ * @generated from message seriuxmod.status.v1.MaintenanceWindow
+ */
+export declare type MaintenanceWindow = Message<"seriuxmod.status.v1.MaintenanceWindow"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string description = 3;
+   */
+  description: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp starts_at = 4;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp ends_at = 5;
+   */
+  endsAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: repeated seriuxmod.status.v1.MaintenanceScope scopes = 6;
+   */
+  scopes: MaintenanceScope[];
+
+  /**
+   * SCHEDULED, ACTIVE, CANCELLED, ENDED
+   *
+   * @generated from field: string state = 7;
+   */
+  state: string;
+
+  /**
+   * @generated from field: int32 revision = 8;
+   */
+  revision: number;
+};
+
+/**
+ * Describes the message seriuxmod.status.v1.MaintenanceWindow.
+ * Use `create(MaintenanceWindowSchema)` to create a new message.
+ */
+export declare const MaintenanceWindowSchema: GenMessage<MaintenanceWindow>;
+
+/**
+ * @generated from message seriuxmod.status.v1.SaveMaintenanceRequest
+ */
+export declare type SaveMaintenanceRequest = Message<"seriuxmod.status.v1.SaveMaintenanceRequest"> & {
+  /**
+   * Client-generated UUID, reused on retry.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: string title = 2;
+   */
+  title: string;
+
+  /**
+   * @generated from field: string description = 3;
+   */
+  description: string;
+
+  /**
+   * Omit to begin immediately.
+   *
+   * @generated from field: google.protobuf.Timestamp starts_at = 4;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp ends_at = 5;
+   */
+  endsAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: repeated string scope_ids = 6;
+   */
+  scopeIds: string[];
+
+  /**
+   * Zero on create.
+   *
+   * @generated from field: int32 expected_revision = 7;
+   */
+  expectedRevision: number;
+};
+
+/**
+ * Describes the message seriuxmod.status.v1.SaveMaintenanceRequest.
+ * Use `create(SaveMaintenanceRequestSchema)` to create a new message.
+ */
+export declare const SaveMaintenanceRequestSchema: GenMessage<SaveMaintenanceRequest>;
+
+/**
+ * @generated from message seriuxmod.status.v1.CancelMaintenanceRequest
+ */
+export declare type CancelMaintenanceRequest = Message<"seriuxmod.status.v1.CancelMaintenanceRequest"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: int32 expected_revision = 2;
+   */
+  expectedRevision: number;
+};
+
+/**
+ * Describes the message seriuxmod.status.v1.CancelMaintenanceRequest.
+ * Use `create(CancelMaintenanceRequestSchema)` to create a new message.
+ */
+export declare const CancelMaintenanceRequestSchema: GenMessage<CancelMaintenanceRequest>;
+
+/**
+ * @generated from message seriuxmod.status.v1.GetStatusHistoryRequest
+ */
+export declare type GetStatusHistoryRequest = Message<"seriuxmod.status.v1.GetStatusHistoryRequest"> & {
+  /**
+   * 1 (hourly), 7 or 30 (daily), including the current UTC bucket.
+   *
+   * @generated from field: int32 days = 1;
+   */
+  days: number;
+
+  /**
+   * Empty for all regions.
+   *
+   * @generated from field: string region_id = 2;
+   */
+  regionId: string;
+};
+
+/**
+ * Describes the message seriuxmod.status.v1.GetStatusHistoryRequest.
+ * Use `create(GetStatusHistoryRequestSchema)` to create a new message.
+ */
+export declare const GetStatusHistoryRequestSchema: GenMessage<GetStatusHistoryRequest>;
+
+/**
+ * @generated from message seriuxmod.status.v1.StatusHistory
+ */
+export declare type StatusHistory = Message<"seriuxmod.status.v1.StatusHistory"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp generated_at = 1;
+   */
+  generatedAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int32 bucket_seconds = 2;
+   */
+  bucketSeconds: number;
+
+  /**
+   * @generated from field: repeated seriuxmod.status.v1.ServiceHistory services = 3;
+   */
+  services: ServiceHistory[];
+};
+
+/**
+ * Describes the message seriuxmod.status.v1.StatusHistory.
+ * Use `create(StatusHistorySchema)` to create a new message.
+ */
+export declare const StatusHistorySchema: GenMessage<StatusHistory>;
+
+/**
+ * @generated from message seriuxmod.status.v1.ServiceHistory
+ */
+export declare type ServiceHistory = Message<"seriuxmod.status.v1.ServiceHistory"> & {
+  /**
+   * @generated from field: string monitor_id = 1;
+   */
+  monitorId: string;
+
+  /**
+   * @generated from field: string region_id = 2;
+   */
+  regionId: string;
+
+  /**
+   * @generated from field: string display_name = 3;
+   */
+  displayName: string;
+
+  /**
+   * @generated from field: string group = 4;
+   */
+  group: string;
+
+  /**
+   * @generated from field: repeated seriuxmod.status.v1.StatusHistoryPoint points = 5;
+   */
+  points: StatusHistoryPoint[];
+};
+
+/**
+ * Describes the message seriuxmod.status.v1.ServiceHistory.
+ * Use `create(ServiceHistorySchema)` to create a new message.
+ */
+export declare const ServiceHistorySchema: GenMessage<ServiceHistory>;
+
+/**
+ * Gaps have no point. Maintenance is excluded from samples. Divide
+ * response_time_sum_ms by reachable for the observed mean when reachable > 0.
+ *
+ * @generated from message seriuxmod.status.v1.StatusHistoryPoint
+ */
+export declare type StatusHistoryPoint = Message<"seriuxmod.status.v1.StatusHistoryPoint"> & {
+  /**
+   * @generated from field: google.protobuf.Timestamp starts_at = 1;
+   */
+  startsAt?: Timestamp | undefined;
+
+  /**
+   * @generated from field: int32 samples = 2;
+   */
+  samples: number;
+
+  /**
+   * @generated from field: int32 reachable = 3;
+   */
+  reachable: number;
+
+  /**
+   * @generated from field: int64 response_time_sum_ms = 4;
+   */
+  responseTimeSumMs: bigint;
+
+  /**
+   * @generated from field: int32 maintenance_samples = 5;
+   */
+  maintenanceSamples: number;
+};
+
+/**
+ * Describes the message seriuxmod.status.v1.StatusHistoryPoint.
+ * Use `create(StatusHistoryPointSchema)` to create a new message.
+ */
+export declare const StatusHistoryPointSchema: GenMessage<StatusHistoryPoint>;
 
 /**
  * @generated from enum seriuxmod.status.v1.StatusEventKind

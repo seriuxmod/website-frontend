@@ -64,7 +64,7 @@ export default function AdminLayout() {
         <main className="min-h-screen bg-[#090a0d] px-4 pb-28 pt-28 text-white sm:px-6 sm:pt-32 lg:px-8 xl:px-10">
             <section className="mx-auto min-w-0 max-w-[1800px]">
                 <Suspense fallback={<AdminDashboardSkeleton />}>
-                    <Outlet />
+                    <Outlet context={{ canViewSystemStatus: isStatusAdministrator(user) }} />
                 </Suspense>
             </section>
         </main>

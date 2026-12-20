@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { statusApi } from '../../lib/statusAdminApi.js';
-import { AdminEmptyState } from '../../components/admin/AdminUi.jsx';
+import { liveMaintenance } from '../../lib/statusMaintenance.js';
+import { AdminEmptyState, AdminUnavailableState } from '../../components/admin/AdminUi.jsx';
+import MaintenanceNotice from '../../components/status/MaintenanceNotice.jsx';
+import StatusHistory from '../../components/status/StatusHistory.jsx';
 import {
     FaArrowRotateRight,
     FaCheck,
@@ -9,6 +12,7 @@ import {
     FaHeartCrack,
     FaSeedling,
     FaSpinner,
+    FaScrewdriverWrench,
     FaTriangleExclamation,
     FaUser
 } from 'react-icons/fa6';
@@ -33,7 +37,7 @@ const groupPresentation = {
 
 const groupStates = {
     operational: {
-        label: 'Operational',
+        label: 'Betriebsbereit',
         icon: FaSeedling,
         iconClass: '',
         circle: 'border-emerald-400/70 bg-emerald-400/[.08] text-emerald-300 shadow-[0_0_45px_rgba(52,211,153,.14)]'
@@ -50,6 +54,8 @@ const groupStates = {
         iconClass: '',
         circle: 'border-red-500/70 bg-red-500/[.08] text-red-300 shadow-[0_0_45px_rgba(239,68,68,.14)]'
     },
+    paused: { label: 'Pausiert', icon: FaClock, iconClass: '', circle: 'border-sky-500/50 bg-sky-400/[.05] text-sky-300' },
+    maintenance: { label: 'Wartung', icon: FaScrewdriverWrench, iconClass: '', circle: 'border-sky-400/60 bg-sky-400/[.08] text-sky-300' },
     unknown: { label: 'Unbekannt', icon: FaClock, iconClass: '', circle: 'border-zinc-500/50 bg-white/[.03] text-zinc-400' }
 };
 
@@ -67,7 +73,7 @@ const flowPulseClasses = {
 
 const overallContent = {
     UP: {
-        title: 'Alle Systeme operational',
+        title: 'Alle Systeme sind betriebsbereit',
         copy: 'Alle überwachten SeriuxMod-Dienste arbeiten ohne bekannte Einschränkungen.',
         icon: FaCheck,
         panel: 'border-emerald-400/15 bg-emerald-400/[.045] text-emerald-300'
@@ -83,6 +89,18 @@ const overallContent = {
         copy: 'Mindestens ein wichtiger Dienst ist aktuell nicht erreichbar.',
         icon: FaCircleExclamation,
         panel: 'border-red-400/15 bg-red-500/[.045] text-red-300'
+    },
+    MAINTENANCE: {
+        title: 'Wartungsarbeiten laufen',
+        copy: 'Die angekündigten Bereiche können vorübergehend eingeschränkt sein.',
+        icon: FaScrewdriverWrench,
+        panel: 'border-sky-400/20 bg-sky-400/[.06] text-sky-300'
+    },
+    PAUSED: {
+        title: 'Dienste pausiert',
+        copy: 'Die überwachten Dienste sind derzeit pausiert.',
+        icon: FaClock,
+        panel: 'border-sky-400/15 bg-sky-400/[.045] text-sky-300'
     },
     UNKNOWN: {
         title: 'Status wird ermittelt',
@@ -159,23 +177,25 @@ export default function SystemStatus() {
         return [...grouped.entries()]
             .map(([name, group]) => {
                 const { services } = group;
-                const onlineServices = services.filter((service) => service.state === 'UP').length;
+                const healthyServices = services.filter((service) => service.state === 'UP').length;
                 const hasHighPing = services.some(
                     (service) => service.state === 'UP' && Number(service.responseTimeMs) >= HIGH_PING_THRESHOLD_MS
                 );
-                const unknown = services.every(service => !['UP', 'DOWN', 'DEGRADED', 'CRITICAL'].includes(service.state));
-                const status = unknown ? 'unknown' :
-                    onlineServices === 0
-                        ? 'outage'
-                        : onlineServices < services.length || hasHighPing
-                          ? 'degraded'
-                          : 'operational';
-                const timed = services.filter(service => service.state === 'UP' && Number.isFinite(service.responseTimeMs) && service.responseTimeMs >= 0);
+                let status = 'unknown';
+                const hasMaintenance = services.some(service => service.state === 'MAINTENANCE');
+                const hasFault = services.some(service => ['DEGRADED', 'DOWN', 'CRITICAL', 'MISSING'].includes(service.state));
+                if (services.every(service => service.state === 'PAUSED')) status = 'paused';
+                else if (services.every(service => ['DOWN', 'CRITICAL', 'MISSING'].includes(service.state))) status = 'outage';
+                else if (hasMaintenance && !hasFault && !hasHighPing) status = 'maintenance';
+                else if (healthyServices === services.length && !hasHighPing) status = 'operational';
+                else if (healthyServices || hasFault) status = 'degraded';
+                const timed = services.filter(service => ['UP', 'DEGRADED'].includes(service.state)
+                    && Number.isFinite(service.responseTimeMs) && service.responseTimeMs >= 0);
                 const averagePing = timed.length ? Math.round(timed.reduce((total, service) => total + service.responseTimeMs, 0) / timed.length) : null;
                 return {
                     name,
                     services,
-                    onlineServices,
+                    healthyServices,
                     status,
                     averagePing,
                     order: group.order
@@ -185,6 +205,7 @@ export default function SystemStatus() {
     }, [publicServices]);
 
     const healthyServices = publicServices.filter((service) => service.state === 'UP').length;
+    const maintenance = liveMaintenance(displayed?.maintenance ?? []);
     const overall = overallContent[displayed?.overallStatus] ?? overallContent.UNKNOWN;
     const OverallIcon = overall.icon;
 
@@ -248,15 +269,27 @@ export default function SystemStatus() {
                     <StatusSkeleton />
                 ) : displayed ? (
                     <>
+                        {(maintenance.length > 0 || displayed.maintenanceUnavailable) && (
+                            <section aria-label="Wartungsarbeiten" className="mt-6 grid gap-3">
+                                {displayed.maintenanceUnavailable && (
+                                    <AdminUnavailableState title="Wartungsplan nicht aktuell"
+                                        text={maintenance.length ? 'Die Ankündigungen zeigen den letzten bekannten Stand.' : 'Ankündigungen konnten nicht abgerufen werden.'}
+                                        onRetry={() => load(true)} />
+                                )}
+                                {maintenance.map(item => <MaintenanceNotice key={item.id} item={item} />)}
+                            </section>
+                        )}
                         <section className="mt-12">
                             <div className="flex items-end justify-between gap-4">
                                 <div>
                                     <p className="eyebrow">LIVE-MONITORING</p>
                                     <h2 className="mt-2 font-display text-2xl font-bold sm:text-3xl">Dienste</h2>
                                 </div>
-                                <span className="text-xs text-zinc-600">
-                                    {healthyServices} von {publicServices.length} operational
-                                </span>
+                                {publicServices.length > 0 && (
+                                    <span className="text-xs text-zinc-400">
+                                        {healthyServices} von {publicServices.length} betriebsbereit
+                                    </span>
+                                )}
                             </div>
 
                              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
@@ -264,9 +297,10 @@ export default function SystemStatus() {
                                     <ServiceGroup group={group} key={group.name} />
                                 ))}
                              </div>
-                            {!groups.length && <AdminEmptyState title="Keine Dienste gemeldet" text="Für diese Ansicht liegen keine überwachten öffentlichen Dienste vor; daraus wird kein gesunder oder ausgefallener Zustand erfunden." />}
+                            {!groups.length && <AdminEmptyState title="Keine Dienste gemeldet" text="Für diese Ansicht liegen derzeit keine öffentlichen Messwerte vor." />}
                          </section>
 
+                        <StatusHistory regionId={regionId} updatedAt={displayed.generatedAt} />
                         <section className="mt-8 space-y-3" aria-label="Gemeldete Vorfälle">
                             <h2 className="font-display text-xl font-bold">Gemeldete Vorfälle</h2>
                             {(displayed?.incidents ?? []).map((incident, index) => <article key={`${incident.regionId}:${incident.monitorId}:${index}`} className="rounded-2xl border border-amber-400/15 bg-amber-400/[.04] p-4 text-sm">
@@ -285,6 +319,8 @@ export default function SystemStatus() {
 function ServiceGroup({ group }) {
     const visual = groupStates[group.status];
     const StatusIcon = visual.icon;
+    const total = group.services.length;
+    const serviceCount = total === 1 ? '1 Dienst' : `${total} Dienste`;
 
     return (
         <article className="flex min-h-56 flex-col items-center rounded-3xl border border-white/[.07] bg-[#111218] px-4 py-5 text-center shadow-[0_18px_45px_rgba(0,0,0,.18)]">
@@ -300,11 +336,13 @@ function ServiceGroup({ group }) {
                 {group.averagePing == null ? '—' : <>{group.averagePing} <span className="text-sm text-zinc-500">ms</span></>}
             </p>
             <p className="mt-1 text-[10px] font-bold uppercase tracking-[.14em] text-zinc-600">Ø Antwortzeit</p>
-            <div className="mt-4 flex w-full items-center justify-between gap-2 border-t border-white/[.06] pt-3 text-[9px]">
-                <span className="text-zinc-600">
-                    {group.onlineServices}/{group.services.length} online
+            <div className="mt-4 flex w-full flex-col items-center gap-1 border-t border-white/[.06] pt-3 text-xs">
+                <span className="font-bold text-zinc-300">{visual.label}</span>
+                <span className="text-zinc-400">
+                    {total > 1 && group.healthyServices < total
+                        ? `${group.healthyServices} von ${total} Diensten betriebsbereit`
+                        : serviceCount}
                 </span>
-                <span className="truncate font-bold text-zinc-400">{visual.label}</span>
             </div>
         </article>
     );

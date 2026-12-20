@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { areaY, defineChart, deviation, dot, lineY, link, rollingWindow, text } from '@tanstack/charts';
 import { pie, polar, radialArc } from '@tanstack/charts/polar';
 import { Chart } from '@tanstack/charts/react/tooltip';
@@ -28,16 +29,34 @@ import {
     FaNetworkWired,
     FaPlus,
     FaRotate,
+    FaScrewdriverWrench,
     FaSeedling,
     FaServer,
     FaSpinner
 } from 'react-icons/fa6';
 import { statusAdminApi } from '../../lib/statusAdminApi';
+import { replicaStacks } from '../../lib/adminReplicas.js';
+import { statusPresentation } from '../../lib/statusPresentation.js';
 import { AdminEmptyState, AdminPendingState } from './AdminUi';
+import MaintenancePlanner from './MaintenancePlanner.jsx';
 
 const REFRESH_INTERVAL_MS = 15_000;
 
 const STATUS_VISUALS = {
+    maintenance: {
+        label: 'Wartung',
+        icon: FaScrewdriverWrench,
+        accent: 'text-sky-300',
+        border: 'border-sky-400/25',
+        background: 'bg-sky-400/[.055]',
+        pulse: 'fill-sky-300'
+    },
+    neutral: {
+        icon: FaServer,
+        accent: 'text-zinc-400',
+        border: 'border-white/10',
+        background: 'bg-white/[.04]'
+    },
     operational: {
         label: 'Bereit',
         icon: FaSeedling,
@@ -74,6 +93,9 @@ const GROUP_DEFINITIONS = [
 ];
 
 const SERVICE_STATES = {
+    maintenance: { label: 'Wartung', className: 'border-sky-400/20 bg-sky-400/[.06] text-sky-200' },
+    paused: { label: 'Pausiert', className: 'border-white/10 bg-white/[.04] text-zinc-400' },
+    unchecked: { label: 'Ohne Prüfung', className: 'border-white/10 bg-white/[.04] text-zinc-400' },
     ready: { label: 'Bereit', className: 'border-emerald-400/15 bg-emerald-400/[.06] text-emerald-300' },
     delayed: { label: 'Verzögert', className: 'border-amber-400/15 bg-amber-400/[.06] text-amber-200' },
     offline: { label: 'Offline', className: 'border-red-400/15 bg-red-400/[.06] text-red-300' }
@@ -116,6 +138,15 @@ const LOAD_FACTORS = {
 const DONUT_COLORS = ['#c2410c', '#ea580c', '#f97316', '#fb923c', '#fdba74', '#38bdf8', '#a78bfa', '#34d399'];
 
 export default function AdminSystemStatusView() {
+    const access = useOutletContext();
+    if (!access?.canViewSystemStatus) {
+        return <AdminEmptyState title="Kein Zugriff auf den Systemstatus" text="Für diese Ansicht ist die Berechtigung status.admin erforderlich." />;
+    }
+    return <SystemStatusDetails />;
+}
+
+function SystemStatusDetails() {
+    const requestId = useRef(0);
     const [data, setData] = useState(null);
     const [error, setError] = useState(null);
     const [loading, setLoading] = useState(true);
@@ -123,16 +154,21 @@ export default function AdminSystemStatusView() {
     const [scaleOperation, setScaleOperation] = useState({ serviceName: null, error: null });
 
     const load = useCallback(async (background = false, signal) => {
+        const request = ++requestId.current;
         if (background) setRefreshing(true);
         else setLoading(true);
         try {
             const nextData = await statusAdminApi.summary(signal);
+            if (signal?.aborted || request !== requestId.current) return;
             setData(nextData);
             setError(null);
         } catch (nextError) {
-            if (nextError.name !== 'AbortError') setError(nextError);
+            if (request === requestId.current && !signal?.aborted && nextError.name !== 'AbortError') {
+                if (nextError.status === 401 || nextError.status === 403) setData(null);
+                setError(nextError);
+            }
         } finally {
-            if (!signal?.aborted) {
+            if (request === requestId.current && !signal?.aborted) {
                 setLoading(false);
                 setRefreshing(false);
             }
@@ -166,6 +202,7 @@ export default function AdminSystemStatusView() {
     );
 
     const flowGroups = useMemo(() => normalizeFlowGroups(data?.groups ?? []), [data?.groups]);
+    const stacks = useMemo(() => replicaStacks(data), [data]);
 
     if (loading && !data) {
         return (
@@ -183,27 +220,38 @@ export default function AdminSystemStatusView() {
     return (
         <div className="space-y-6">
             <LiveStatusBar data={data} error={error} onRefresh={() => load(true)} refreshing={refreshing} />
+            <MaintenancePlanner summary={data} stale={Boolean(error)} onRefresh={() => load(true)} />
             <PlatformCapacity platform={data?.platform} />
             <StatusFlow groups={flowGroups} />
             <section className="grid gap-6 2xl:grid-cols-[minmax(0,1.4fr)_minmax(360px,.6fr)]">
                 <TopologyCard topology={data?.topology} generatedAt={data?.generatedAt} />
-                <ServiceLoadDonut services={data?.swarmServices ?? []} />
+                <ServiceLoadDonut services={stacks.flatMap((stack) => stack.services)} />
             </section>
-            <ServiceInventory
-                services={data?.swarmServices ?? []}
-                stackName={data?.stackName ?? 'seriuxmod'}
-                onScale={handleScale}
-                scaleOperation={scaleOperation}
-            />
+            {stacks.length ? (
+                stacks.map((stack) => (
+                    <ServiceInventory
+                        key={stack.stackName}
+                        stack={stack}
+                        onScale={handleScale}
+                        scaleOperation={scaleOperation}
+                    />
+                ))
+            ) : (
+                <AdminEmptyState
+                    title="Keine Docker-Instanzdaten verfügbar"
+                    text="Der Statusdienst meldet derzeit keine vollständigen Replikazahlen für einen Docker-Stack."
+                />
+            )}
         </div>
     );
 }
 
 function LiveStatusBar({ data, error, onRefresh, refreshing }) {
-    const status = normalizeVisualState(data?.overallStatus);
+    const overall = data?.overallStatus === 'SCALED_DOWN' ? 'PAUSED' : data?.overallStatus;
+    const { label, tone } = statusPresentation(overall);
+    const status = tone === 'sky' && overall !== 'MAINTENANCE' ? 'neutral' : normalizeVisualState(overall);
     const visual = STATUS_VISUALS[status];
     const Icon = visual.icon;
-    const readiness = data?.readiness ?? {};
     return (
         <div
             className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border ${visual.border} ${visual.background} px-4 py-3`}
@@ -214,8 +262,7 @@ function LiveStatusBar({ data, error, onRefresh, refreshing }) {
                 </span>
                 <div className="min-w-0">
                     <b className="block text-xs text-zinc-200">
-                        Stack {data?.stackName ?? 'seriuxmod'} · {readiness.ready ?? 0}/{readiness.total ?? 0} Services
-                        bereit
+                        Gesamtstatus · {label}
                     </b>
                     <span className="block truncate text-[10px] text-zinc-600">
                         {error
@@ -559,7 +606,8 @@ function FlowConnector({ index, status }) {
     );
 }
 
-function ServiceInventory({ services, stackName, onScale, scaleOperation }) {
+function ServiceInventory({ stack, onScale, scaleOperation }) {
+    const { stackName, services, running, desired } = stack;
     return (
         <section className="overflow-hidden rounded-[28px] border border-white/[.07] bg-[#111218]">
             <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[.055] p-5 sm:px-6">
@@ -568,41 +616,33 @@ function ServiceInventory({ services, stackName, onScale, scaleOperation }) {
                         <p className="eyebrow">SWARM INVENTAR</p>
                         <LiveBadge />
                     </div>
-                    <h3 className="mt-2 font-display text-xl font-bold">Services im Stack „{stackName}“</h3>
+                    <h3 className="mt-2 font-display text-xl font-bold">Docker-Stack „{stackName}“</h3>
                     <p className="mt-2 text-xs leading-5 text-zinc-600">
-                        Images, laufende Container, Nodes und Replikate direkt aus der Docker Engine API.
+                        {services.length} {services.length === 1 ? 'Dienst' : 'Dienste'} · Docker zählt laufende Tasks.
+                        Die Erreichbarkeit wird separat geprüft.
                     </p>
                 </div>
                 <span className="rounded-full border border-orange-400/15 bg-orange-400/[.06] px-3 py-1.5 text-[9px] font-extrabold uppercase tracking-[.14em] text-orange-300">
-                    {services.length} Services
+                    Instanzen · laufend / Soll · {running} / {desired}
                 </span>
             </div>
 
-            {scaleOperation.error && (
+            {scaleOperation.error && services.some((service) => service.serviceName === scaleOperation.serviceName) && (
                 <div className="border-b border-red-400/15 bg-red-400/[.045] px-6 py-3 text-[10px] font-semibold text-red-300">
                     Skalierung fehlgeschlagen: {scaleOperation.error}
                 </div>
             )}
 
-            {services.length ? (
-                <div className="divide-y divide-white/[.05]">
-                    {services.map((service) => (
-                        <ServiceRow
-                            busy={scaleOperation.serviceName === service.serviceName}
-                            key={service.serviceName}
-                            onScale={onScale}
-                            service={service}
-                        />
-                    ))}
-                </div>
-            ) : (
-                <div className="p-5 sm:p-6">
-                    <AdminEmptyState
-                        title="Kein SeriuxMod-Service gefunden"
-                        text={`Die Docker Engine meldet aktuell keine Services für den Stack ${stackName}.`}
+            <div className="divide-y divide-white/[.05]">
+                {services.map((service) => (
+                    <ServiceRow
+                        busy={scaleOperation.serviceName === service.serviceName}
+                        key={service.serviceName}
+                        onScale={onScale}
+                        service={service}
                     />
-                </div>
-            )}
+                ))}
+            </div>
         </section>
     );
 }
@@ -610,7 +650,9 @@ function ServiceInventory({ services, stackName, onScale, scaleOperation }) {
 function ServiceRow({ service, busy, onScale }) {
     const [expanded, setExpanded] = useState(false);
     const [draftReplicas, setDraftReplicas] = useState(Number(service.desiredReplicas) || 0);
-    const state = SERVICE_STATES[normalizeStackState(service.state)];
+    const state = service.state === 'SCALED_DOWN'
+        ? SERVICE_STATES.paused
+        : service.monitored ? SERVICE_STATES[normalizeStackState(service.state)] : SERVICE_STATES.unchecked;
     const imageState = IMAGE_STATES[service.imageStatus] ?? IMAGE_STATES.UNKNOWN;
     const tasks = service.tasks ?? [];
     const runningTasks = tasks.filter((task) => String(task.currentState).toLowerCase() === 'running');
@@ -677,10 +719,10 @@ function ServiceRow({ service, busy, onScale }) {
                 <div className="flex items-center justify-between gap-4 xl:justify-start">
                     <div>
                         <p className="text-[9px] font-extrabold uppercase tracking-[.12em] text-zinc-700">
-                            Replikate online / soll
+                            Instanzen · laufend / Soll
                         </p>
                         <strong className="mt-1 block font-display text-lg text-zinc-200">
-                            {service.runningReplicas}/{service.desiredReplicas}
+                            {service.runningReplicas} / {service.desiredReplicas}
                         </strong>
                     </div>
                     {service.scalingSupported ? (
@@ -694,7 +736,7 @@ function ServiceRow({ service, busy, onScale }) {
                         />
                     ) : service.swarmMode === 'global' ? (
                         <span className="max-w-32 text-right text-[9px] leading-4 text-emerald-400/70">
-                            Automatisch je Manager-Node
+                            Je geeignetem Node
                         </span>
                     ) : (
                         <span className="text-[9px] text-zinc-700">Nicht skalierbar</span>
@@ -1123,7 +1165,9 @@ function normalizeFlowGroups(groups) {
               )
             : 0;
         const states = matches.map((group) => normalizeVisualState(group.state));
-        const status = states.every((state) => state === 'operational')
+        const status = states.includes('maintenance') && !states.some(state => state === 'degraded' || state === 'offline')
+            ? 'maintenance'
+            : states.every((state) => state === 'operational')
             ? 'operational'
             : states.every((state) => state === 'offline')
               ? 'offline'
@@ -1134,6 +1178,7 @@ function normalizeFlowGroups(groups) {
 
 function normalizeVisualState(state) {
     const normalized = String(state || '').toUpperCase();
+    if (normalized === 'MAINTENANCE') return 'maintenance';
     if (normalized === 'UP' || normalized === 'OPERATIONAL' || normalized === 'OK') return 'operational';
     if (normalized === 'DEGRADED' || normalized === 'DELAYED' || normalized === 'PARTIAL') return 'degraded';
     return 'offline';
@@ -1141,6 +1186,7 @@ function normalizeVisualState(state) {
 
 function normalizeStackState(state) {
     const normalized = String(state || '').toUpperCase();
+    if (normalized === 'MAINTENANCE') return 'maintenance';
     if (normalized === 'UP' || normalized === 'READY' || normalized === 'RUNNING') return 'ready';
     if (normalized === 'DEGRADED' || normalized === 'DELAYED' || normalized === 'PARTIAL' || normalized === 'UPDATING')
         return 'delayed';

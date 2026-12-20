@@ -64,3 +64,32 @@ test('public status region/incident reads omit authentication and scaling remain
         await p.call(Status, 'scaleService', { serviceName: 'isolated-synthetic', replicas: 1 }, () => statusAdminApi.scaleService('isolated-synthetic', 1));
     } finally { p.restore(); }
 });
+
+test('public status views discard legacy replica counts and incident text while administration retains both', async () => {
+    const p = installPeer();
+    try {
+        const service = { displayName: 'Testdatensatz', desiredReplicas: 17, runningReplicas: 12, state: 'DEGRADED', responseTimeMs: 42n };
+        const incidents = [
+            { type: 'REPLICA_GAP', message: 'Replica-Abweichung: 12/17 laufen.' },
+            { type: 'NO_RUNNING_REPLICA', message: 'Kein laufendes Replica gefunden (17 erwartet).' },
+            { type: 'SCALED_DOWN', message: 'Der Service ist auf 0 gewünschte Replicas skaliert.' },
+            { type: 'SERVICE_NOT_FOUND', message: 'Swarm-Service nicht gefunden.' }
+        ];
+        const region = { region: { regionId: 'global' }, services: [service, { state: 'SCALED_DOWN', healthStatus: 'SCALED_DOWN' }], incidents };
+        const response = { services: [service], incidents, regions: [region] };
+        const summary = await p.call(Status, 'getSummary', {}, statusApi.summary, response, { public: true });
+        const separate = await p.call(Status, 'getRegionSummary', { regionId: 'global' }, () => statusApi.region('global'), region, { public: true });
+        const list = await p.call(Status, 'listIncidents', {}, statusApi.incidents, { incidents }, { public: true });
+        for (const view of [summary, summary.regions[0], separate]) {
+            assert.equal(view.services[0].responseTimeMs, 42);
+            assert.equal(view.services[0].state, 'DEGRADED');
+            assert.deepEqual(view.incidents, list);
+            assert.doesNotMatch(JSON.stringify(view), /replica|12\/17|17 erwartet|swarm|scaled_down/i);
+        }
+        assert.equal(separate.services[1].state, 'PAUSED');
+        const admin = await p.call(Status, 'getAdminSummary', {}, statusAdminApi.summary, { swarmServices: [service], incidents });
+        assert.equal(admin.swarmServices[0].runningReplicas, 12);
+        assert.equal(admin.swarmServices[0].desiredReplicas, 17);
+        assert.equal(admin.incidents[0].message, incidents[0].message);
+    } finally { p.restore(); }
+});

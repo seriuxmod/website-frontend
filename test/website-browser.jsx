@@ -70,6 +70,7 @@ window.fetch = async (url, init = {}) => {
     }
     if (mode === 'empty') return response(method, {});
     if (name === 'StatusService/GetSummary') return response(method, summary);
+    if (name === 'StatusService/GetStatusHistory') return response(method, { generatedAt: timestamp, bucketSeconds: request.days === 1 ? 3600 : 86400, services: [] });
     if (name === 'StatusService/GetAdminSummary') return response(method, { generatedAt: timestamp, overallStatus: 'UP', stackName: 'Testdatensatz', platform: { engineName: 'Testdatensatz', nodes: [], history: [] }, readiness: { total: 1, ready: 1 }, groups: [], swarmServices: [], topology: { nodes: [], links: [] } });
     if (name === 'UserAccountService/GetAdminOverview') return response(method, { registeredUsers: 7n, onlineUsers: 1n, onlineStaff: [] });
     if (name === 'AdminPlayerService/GetOverview') return response(method, { registeredUsers: 7n });

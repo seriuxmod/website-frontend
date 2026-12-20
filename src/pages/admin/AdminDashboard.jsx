@@ -23,6 +23,7 @@ import {
     fetchAuthenticatedUser,
     getAuthenticatedUser,
     isForumAdministrator,
+    isStatusAdministrator,
     isStoreAdministrator,
     isTeamAdministrator,
     isUserAdministrator
@@ -32,11 +33,12 @@ import { storeApi } from '../../lib/storeApi';
 import { teamApi } from '../../lib/teamApi';
 import { playerAvatar } from '../../lib/userApi';
 import { userAdminApi } from '../../lib/userAdminApi';
-import { statusApi } from '../../lib/statusAdminApi.js';
+import { statusAdminApi, statusApi } from '../../lib/statusAdminApi.js';
+import { replicaStacks } from '../../lib/adminReplicas.js';
 import { statusPresentation } from '../../lib/statusPresentation.js';
 import AdminRegionStatus from '../../components/admin/AdminRegionStatus.jsx';
 
-const EMPTY_DATA = { users: null, store: null, forum: null, status: null, team: null };
+const EMPTY_DATA = { users: null, store: null, forum: null, status: null, docker: null, team: null };
 const AdminOverviewActivityChart = lazy(() => import('../../components/admin/AdminOverviewActivityChart'));
 
 export default function AdminDashboard() {
@@ -51,6 +53,7 @@ export default function AdminDashboard() {
         store: 'hidden',
         forum: 'hidden',
         status: 'loading',
+        docker: 'hidden',
         team: 'hidden'
     });
 
@@ -76,6 +79,7 @@ export default function AdminDashboard() {
                 store: isStoreAdministrator(profile) ? 'loading' : 'hidden',
                 forum: isForumAdministrator(profile) ? 'loading' : 'hidden',
                 status: 'loading',
+                docker: isStatusAdministrator(profile) ? 'loading' : 'hidden',
                 team: isTeamAdministrator(profile) ? 'loading' : 'hidden'
             };
             setSourceState(states);
@@ -87,6 +91,14 @@ export default function AdminDashboard() {
                 }
             ];
 
+            if (isStatusAdministrator(profile)) {
+                tasks.push({
+                    key: 'docker',
+                    promise: statusAdminApi.summary().then(summary =>
+                        replicaStacks(summary).map(({ stackName, running, desired }) => ({ stackName, running, desired }))
+                    )
+                });
+            }
             if (isUserAdministrator(profile)) tasks.push({ key: 'users', promise: userAdminApi.overview() });
             if (isStoreAdministrator(profile)) tasks.push({ key: 'store', promise: storeApi.admin.overview() });
             if (isTeamAdministrator(profile)) tasks.push({ key: 'team', promise: teamApi.overview() });
@@ -242,7 +254,13 @@ export default function AdminDashboard() {
             </section>
 
             <div className="mt-6 grid gap-6 2xl:grid-cols-[minmax(0,1.35fr)_minmax(340px,.65fr)]">
-                <AdminRegionStatus summary={data.status} state={sourceState.status} onRetry={retry} />
+                <AdminRegionStatus
+                    summary={data.status}
+                    state={sourceState.status}
+                    onRetry={retry}
+                    stacks={isStatusAdministrator(user) ? data.docker : null}
+                    dockerState={isStatusAdministrator(user) ? sourceState.docker : 'hidden'}
+                />
                 {isUserAdministrator(user) ? (
                     <OnlineStaff staff={data.users?.onlineStaff ?? []} state={sourceState.users} onRetry={retry} />
                 ) : (
