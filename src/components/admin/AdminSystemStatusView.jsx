@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useOutletContext } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import { areaY, defineChart, deviation, dot, lineY, link, rollingWindow, text } from '@tanstack/charts';
 import { pie, polar, radialArc } from '@tanstack/charts/polar';
 import { Chart } from '@tanstack/charts/react/tooltip';
@@ -14,19 +14,14 @@ import {
 } from 'd3-force';
 import { scaleLinear, scaleUtc } from 'd3-scale';
 import {
-    FaBell,
     FaBox,
     FaChevronDown,
-    FaCloud,
     FaCodeBranch,
-    FaCreditCard,
-    FaDatabase,
     FaHardDrive,
     FaHeartCrack,
     FaMemory,
     FaMicrochip,
     FaMinus,
-    FaNetworkWired,
     FaPlus,
     FaRotate,
     FaScrewdriverWrench,
@@ -39,6 +34,8 @@ import { replicaStacks } from '../../lib/adminReplicas.js';
 import { statusPresentation } from '../../lib/statusPresentation.js';
 import { AdminEmptyState, AdminPendingState } from './AdminUi';
 import MaintenancePlanner from './MaintenancePlanner.jsx';
+import AdminServiceHealth from './AdminServiceHealth.jsx';
+import StatusHistory from '../status/StatusHistory.jsx';
 
 const REFRESH_INTERVAL_MS = 15_000;
 
@@ -82,15 +79,6 @@ const STATUS_VISUALS = {
         pulse: 'fill-red-300'
     }
 };
-
-const GROUP_DEFINITIONS = [
-    { name: 'DNS Auflösung', aliases: ['DNS Auflösung', 'API Services'], icon: FaNetworkWired },
-    { name: 'API Gateway', aliases: ['API Gateway', 'seriuxmod'], icon: FaServer },
-    { name: 'CDN', aliases: ['CDN'], icon: FaCloud },
-    { name: 'Database', aliases: ['Database', 'Databases & Cache'], icon: FaDatabase },
-    { name: 'Payment Gateway', aliases: ['Payment Gateway', 'Payments'], icon: FaCreditCard },
-    { name: 'Notification Service', aliases: ['Notification Service', 'Notifications'], icon: FaBell }
-];
 
 const SERVICE_STATES = {
     maintenance: { label: 'Wartung', className: 'border-sky-400/20 bg-sky-400/[.06] text-sky-200' },
@@ -140,7 +128,13 @@ const DONUT_COLORS = ['#c2410c', '#ea580c', '#f97316', '#fb923c', '#fdba74', '#3
 export default function AdminSystemStatusView() {
     const access = useOutletContext();
     if (!access?.canViewSystemStatus) {
-        return <AdminEmptyState title="Kein Zugriff auf den Systemstatus" text="Für diese Ansicht ist die Berechtigung status.admin erforderlich." />;
+        return (
+            <AdminEmptyState
+                title="Kein Zugriff auf den Systemstatus"
+                text={<>Für die Verwaltung ist die Berechtigung status.admin erforderlich.{' '}
+                    <Link to="/status" className="text-orange-300 underline">Öffentliche Messwerte ansehen</Link></>}
+            />
+        );
     }
     return <SystemStatusDetails />;
 }
@@ -163,8 +157,8 @@ function SystemStatusDetails() {
             setData(nextData);
             setError(null);
         } catch (nextError) {
-            if (request === requestId.current && !signal?.aborted && nextError.name !== 'AbortError') {
-                if (nextError.status === 401 || nextError.status === 403) setData(null);
+            if (request === requestId.current && !signal?.aborted) {
+                if (nextError.status === 401 || nextError.status === 403 || nextError.name === 'AbortError') setData(null);
                 setError(nextError);
             }
         } finally {
@@ -201,48 +195,58 @@ function SystemStatusDetails() {
         [load]
     );
 
-    const flowGroups = useMemo(() => normalizeFlowGroups(data?.groups ?? []), [data?.groups]);
-    const stacks = useMemo(() => replicaStacks(data), [data]);
 
     if (loading && !data) {
         return (
             <AdminPendingState
                 title="Live-Status wird geladen"
-                text="Docker-Kapazitäten und SeriuxMod-Services werden abgerufen."
+                text="Dienstgruppen und Wartungsplan werden abgerufen."
             />
         );
     }
 
-    if (error && !data) {
+    if (!data) {
         return <StatusError error={error} onRetry={() => load(false)} />;
     }
 
     return (
         <div className="space-y-6">
             <LiveStatusBar data={data} error={error} onRefresh={() => load(true)} refreshing={refreshing} />
+            <AdminServiceHealth snapshot={data} />
             <MaintenancePlanner summary={data} stale={Boolean(error)} onRefresh={() => load(true)} />
-            <PlatformCapacity platform={data?.platform} />
-            <StatusFlow groups={flowGroups} />
-            <section className="grid gap-6 2xl:grid-cols-[minmax(0,1.4fr)_minmax(360px,.6fr)]">
-                <TopologyCard topology={data?.topology} generatedAt={data?.generatedAt} />
-                <ServiceLoadDonut services={stacks.flatMap((stack) => stack.services)} />
-            </section>
-            {stacks.length ? (
-                stacks.map((stack) => (
-                    <ServiceInventory
-                        key={stack.stackName}
-                        stack={stack}
-                        onScale={handleScale}
-                        scaleOperation={scaleOperation}
-                    />
-                ))
-            ) : (
-                <AdminEmptyState
-                    title="Keine Docker-Instanzdaten verfügbar"
-                    text="Der Statusdienst meldet derzeit keine vollständigen Replikazahlen für einen Docker-Stack."
-                />
-            )}
+            <StatusHistory regionId="" updatedAt={data.generatedAt} />
+            <DockerStatus data={data} onScale={handleScale} scaleOperation={scaleOperation} />
         </div>
+    );
+}
+
+export function DockerStatus({ data, onScale, scaleOperation }) {
+    const stacks = replicaStacks(data);
+    const capacity = Boolean(data.platform?.cpuCores);
+    const topology = Boolean(data.topology?.nodes?.length);
+    if (!capacity && !topology && !stacks.length) {
+        return (
+            <aside className="rounded-2xl border border-white/[.07] bg-white/[.02] px-5 py-4 text-sm text-zinc-400">
+                <strong className="text-zinc-200">Docker-Metriken fehlen. </strong>
+                Der Statusdienst liefert keine Daten zu Instanzen und Host-Auslastung.
+                Die Erreichbarkeit der Dienste wird separat gemessen.
+            </aside>
+        );
+    }
+    return (
+        <>
+            {capacity && <PlatformCapacity platform={data.platform} />}
+            {(topology || stacks.length > 0) && <section className={topology && stacks.length ? 'grid gap-6 2xl:grid-cols-[minmax(0,1.4fr)_minmax(360px,.6fr)]' : ''}>
+                {topology && <TopologyCard topology={data.topology} generatedAt={data.generatedAt} />}
+                {stacks.length > 0 && <ServiceLoadDonut services={stacks.flatMap(stack => stack.services)} />}
+            </section>}
+            {stacks.length ? stacks.map(stack => (
+                <ServiceInventory key={stack.stackName} stack={stack} onScale={onScale} scaleOperation={scaleOperation} />
+            )) : (
+                <AdminEmptyState title="Keine Docker-Instanzdaten verfügbar"
+                    text="Der Statusdienst meldet derzeit keine vollständigen Replikazahlen für einen Docker-Stack." />
+            )}
+        </>
     );
 }
 
@@ -288,15 +292,12 @@ function StatusError({ error, onRetry }) {
     return (
         <section className="rounded-[28px] border border-red-400/20 bg-red-400/[.045] p-6">
             <AdminEmptyState
-                title="Status-Backend nicht erreichbar"
-                text={
-                    error?.status === 403
-                        ? 'Für diesen Status-Snapshot fehlt die Administratorberechtigung.'
-                        : error?.message
-                }
+                title={error?.status === 403 ? 'Kein Zugriff auf den Systemstatus'
+                    : error?.status === 401 ? 'Anmeldung erforderlich' : 'Systemstatus nicht verfügbar'}
+                text={error?.status === 403 ? 'Für die Verwaltung ist die Berechtigung status.admin erforderlich.' : error?.message}
             />
             <button
-                className="mx-auto mt-4 block rounded-xl bg-orange-500 px-4 py-2 text-xs font-bold text-white"
+                className="sx-btn sx-btn--primary sx-btn--sm mx-auto mt-4"
                 onClick={onRetry}
                 type="button"
             >
@@ -514,96 +515,6 @@ function createCapacityDefinition(history, metric) {
         margin: { top: 14, right: 18, bottom: 50, left: 56 },
         theme: { foreground: '#d4d4d8', muted: '#52525b', background: 'transparent', palette: [metric.color] }
     });
-}
-
-function StatusFlow({ groups }) {
-    return (
-        <section className="overflow-hidden rounded-[28px] border border-white/[.07] bg-[#111218]">
-            <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/[.055] p-5 sm:px-6">
-                <div>
-                    <p className="eyebrow">SERVICE FLOW</p>
-                    <h3 className="mt-2 font-display text-xl font-bold">Verbindung durch die Infrastruktur</h3>
-                    <p className="mt-2 text-xs leading-5 text-zinc-600">
-                        Aggregierte Dienstgruppen in ihrer tatsächlichen Verbindungsreihenfolge.
-                    </p>
-                </div>
-                <LiveBadge />
-            </div>
-            {groups.length ? (
-                <div className="overflow-x-auto p-5 [scrollbar-color:#3f3f46_transparent] sm:p-6">
-                    <div className="flex min-w-[1180px] items-center justify-between rounded-[24px] border border-white/[.05] bg-black/15 px-5 py-8">
-                        {groups.map((service, index) => (
-                            <div className="contents" key={service.name}>
-                                <FlowNode service={service} />
-                                {index < groups.length - 1 && (
-                                    <FlowConnector index={index} status={groups[index + 1].status} />
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            ) : (
-                <div className="p-5 sm:p-6">
-                    <AdminEmptyState
-                        title="Keine Dienstgruppen gemeldet"
-                        text="Der Status-Snapshot enthält aktuell keine Flow-Gruppen."
-                    />
-                </div>
-            )}
-        </section>
-    );
-}
-
-function FlowNode({ service }) {
-    const visual = STATUS_VISUALS[service.status];
-    const Icon = service.icon;
-    const StatusIcon = visual.icon;
-    return (
-        <article
-            className={`relative flex h-[168px] w-[160px] shrink-0 flex-col items-center justify-center rounded-[22px] border ${visual.border} ${visual.background} px-4 text-center`}
-        >
-            <span
-                className={`grid h-11 w-11 place-items-center rounded-2xl border ${visual.border} bg-black/20 ${visual.accent}`}
-            >
-                <Icon />
-            </span>
-            <h4 className="mt-3 min-h-8 text-xs font-bold leading-4 text-zinc-100">{service.name}</h4>
-            <div
-                className={`mt-2 flex items-center gap-2 text-[9px] font-extrabold uppercase tracking-[.12em] ${visual.accent}`}
-            >
-                <StatusIcon className={service.status === 'degraded' ? 'animate-spin [animation-duration:1.8s]' : ''} />
-                {visual.label}
-            </div>
-            <span className="mt-2 text-[10px] font-semibold text-zinc-600">
-                {service.hasResponse
-                    ? `${service.latency} ms · ${service.healthy}/${service.total}`
-                    : `Keine Antwort · ${service.healthy}/${service.total}`}
-            </span>
-        </article>
-    );
-}
-
-function FlowConnector({ index, status }) {
-    const visual = STATUS_VISUALS[status];
-    return (
-        <svg
-            aria-hidden="true"
-            className={`h-8 w-10 shrink-0 ${visual.accent}`}
-            preserveAspectRatio="none"
-            viewBox="0 0 44 24"
-        >
-            <path className="status-flow-line" d="M 1 12 H 43" />
-            <path d="m 37 7 6 5-6 5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-            <circle className={visual.pulse} r="2.8">
-                <animateMotion
-                    begin={`${index * -0.45}s`}
-                    dur={status === 'offline' ? '3.8s' : '2.2s'}
-                    path="M 2 12 H 41"
-                    repeatCount="indefinite"
-                />
-            </circle>
-        </svg>
-    );
 }
 
 function ServiceInventory({ stack, onScale, scaleOperation }) {
@@ -1147,33 +1058,6 @@ function createDonutDefinition(rows) {
         margin: 0,
         theme: { foreground: '#d4d4d8', muted: '#52525b', background: 'transparent', palette: DONUT_COLORS }
     });
-}
-
-function normalizeFlowGroups(groups) {
-    return GROUP_DEFINITIONS.map((definition) => {
-        const matches = groups.filter((group) =>
-            definition.aliases.some((alias) => alias.toLowerCase() === String(group.name).toLowerCase())
-        );
-        if (!matches.length) return null;
-        const total = matches.reduce((sum, group) => sum + Number(group.monitoredServices || 0), 0);
-        const healthy = matches.reduce((sum, group) => sum + Number(group.healthyServices || 0), 0);
-        const responseSamples = matches.filter((group) => Number.isFinite(Number(group.averageResponseTimeMs)));
-        const latency = responseSamples.length
-            ? Math.round(
-                  responseSamples.reduce((sum, group) => sum + Number(group.averageResponseTimeMs), 0) /
-                      responseSamples.length
-              )
-            : 0;
-        const states = matches.map((group) => normalizeVisualState(group.state));
-        const status = states.includes('maintenance') && !states.some(state => state === 'degraded' || state === 'offline')
-            ? 'maintenance'
-            : states.every((state) => state === 'operational')
-            ? 'operational'
-            : states.every((state) => state === 'offline')
-              ? 'offline'
-              : 'degraded';
-        return { ...definition, total, healthy, latency, hasResponse: healthy > 0 || latency > 0, status };
-    }).filter(Boolean);
 }
 
 function normalizeVisualState(state) {
