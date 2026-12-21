@@ -6,9 +6,9 @@ import { liveMaintenance } from '../../lib/statusMaintenance.js';
 import { statusPresentation } from '../../lib/statusPresentation.js';
 import usePageTitle from '../../hooks/usePageTitle.js';
 import MaintenanceNotice from '../../components/status/MaintenanceNotice.jsx';
-import StatusFlow from './StatusFlow.jsx';
 import ServiceCards from './ServiceCards.jsx';
 import ServiceList from './ServiceList.jsx';
+import '../../components/status/statusControls.css';
 import './status.css';
 
 const overall = {
@@ -104,7 +104,6 @@ export default function SystemStatus() {
                 {!displayed && loading && <div className="sx-status-loading" role="status">Messwerte werden abgerufen …</div>}
                 {displayed && (
                     <>
-                        <StatusFlow services={services} />
                         {(maintenance.length > 0 || displayed.maintenanceUnavailable) && (
                             <section aria-label="Wartungsarbeiten" className="mt-6 grid gap-3">
                                 {displayed.maintenanceUnavailable && (

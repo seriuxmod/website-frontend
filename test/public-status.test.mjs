@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { availability, bucketKind, latency, responseTime, monitorStatus, serviceState } from '../src/pages/status/statusModel.js';
+import { availability, bucketKind, latency, responseTime, serviceState } from '../src/pages/status/statusModel.js';
 
-let server, ServiceRows, ServiceCards, StatusFlow;
+let server, ServiceRows, ServiceCards;
 before(async () => {
     server = await createServer({
         root: fileURLToPath(new URL('../', import.meta.url)),
@@ -14,35 +14,12 @@ before(async () => {
     });
     ({ ServiceRows } = await server.ssrLoadModule('/src/pages/status/ServiceList.jsx'));
     ({ default: ServiceCards } = await server.ssrLoadModule('/src/pages/status/ServiceCards.jsx'));
-    ({ default: StatusFlow } = await server.ssrLoadModule('/src/pages/status/StatusFlow.jsx'));
 });
 after(async () => { await server?.close(); });
 
 const user = { monitorId: 'user-resource-service', regionId: 'region-a', state: 'UP', responseTimeMs: 0, displayName: 'User Service' };
 const store = { monitorId: 'store-resource-service', regionId: 'region-a', state: 'DOWN', responseTimeMs: 0, displayName: 'Store Service' };
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
-
-test('planned routes keep seven separate service states and unmonitored infrastructure neutral', () => {
-    const services = [user, store, { ...user, monitorId: 'test-redis' }];
-    const flow = render(StatusFlow, { services });
-    assert.match(flow, /Geplanter Datenfluss.*Internet-Anfragen.*Loadbalancer.*EU-API-Gateway.*US-API-Gateway.*MongoDB.*Redis/s);
-    const names = ['Authentication', 'User', 'Forum', 'Social', 'Store', 'Status', 'Realtime'];
-    assert.equal(flow.match(/sx-flow-service"/g)?.length, names.length);
-    for (const name of names) assert.ok(flow.includes('>' + name + '-Service<'));
-    assert.match(flow, /User-Service.*Online.*Store-Service.*Offline.*Redis.*Online/s);
-    assert.equal(flow.match(/data-tone=/g)?.length, 3);
-    assert.doesNotMatch(flow, /Docker|Replikat|Swarm|Launcher/);
-    assert.doesNotMatch(render(StatusFlow, { services: [] }), /data-tone=|Online|Offline/);
-});
-
-test('one service can have a partial outage across regions without affecting other services', () => {
-    const other = { ...user, regionId: 'region-b', state: 'DOWN' };
-    assert.equal(monitorStatus([user], 'test-redis'), null);
-    assert.equal(monitorStatus([user, store], user.monitorId).label, 'Online');
-    assert.equal(monitorStatus([user, store], store.monitorId).label, 'Offline');
-    assert.equal(monitorStatus([user, other, store], user.monitorId).label, 'Eingeschränkt');
-    assert.equal(monitorStatus([user, { ...other, state: 'MAINTENANCE' }], user.monitorId).label, 'Wartung');
-});
 
 test('cards show only real monitors with regional names, state and measured response time', () => {
     const other = { ...user, regionId: 'region-b', state: 'MAINTENANCE', desiredReplicas: 124 };

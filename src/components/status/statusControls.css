@@ -1,0 +1,30 @@
+:is(.sx-status, .sx-flow) [data-tone="emerald"] { --tone: #45dfa3; }
+:is(.sx-status, .sx-flow) [data-tone="red"] { --tone: #ff727c; }
+:is(.sx-status, .sx-flow) [data-tone="orange"] { --tone: #ffc062; }
+:is(.sx-status, .sx-flow) [data-tone="sky"] { --tone: #77c8fc; }
+
+.sx-switch {
+    display: flex;
+    padding: 3px;
+    gap: 2px;
+    background: #070a106e;
+    border: 1px solid var(--line);
+    border-radius: 11px;
+}
+.sx-switch .sx-btn {
+    min-height: 30px;
+    border-radius: 8px;
+    padding: 0 13px;
+    color: #a8afbf;
+    font-weight: 700;
+}
+.sx-switch .sx-btn[aria-pressed="true"] {
+    background: #303644;
+    box-shadow: 0 1px 5px #0003, inset 0 1px #ffffff12;
+    color: white;
+}
+.sx-switch .sx-btn:hover { color: #fff; }
+
+@media (max-width: 720px) {
+    .sx-switch .sx-btn { flex: 1; padding-inline: 6px; font-size: .72rem; }
+}

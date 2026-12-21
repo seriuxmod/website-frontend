@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { statusApi } from '../../lib/statusAdminApi.js';
 import { statusPresentation } from '../../lib/statusPresentation.js';
+import StatusFlow from './StatusFlow.jsx';
 import { AdminEmptyState, AdminPendingState, AdminUnavailableState } from './AdminUi.jsx';
 
 // GetAdminSummary contains group totals. Individual probes (including non-Docker
@@ -96,6 +97,11 @@ export default function AdminServiceHealth({ snapshot }) {
         return () => controller.abort();
     }, [snapshot, retry]);
 
-    return <ServiceGroups groups={snapshot.groups} result={result}
-        onRetry={() => { setResult(null); setRetry(current => current + 1); }} />;
+    return (
+        <>
+            <StatusFlow services={result?.services ?? []} />
+            <ServiceGroups groups={snapshot.groups} result={result}
+                onRetry={() => { setResult(null); setRetry(current => current + 1); }} />
+        </>
+    );
 }

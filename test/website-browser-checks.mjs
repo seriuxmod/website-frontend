@@ -20,7 +20,7 @@ const reads = [
     ['/admin/commerce/customers', 'Store-Konten'], ['/admin/commerce/orders', 'Vorgänge'],
     ['/admin/commerce/fields', 'Produktfelder'], ['/admin/commerce/coupons', 'Coupons'],
     ['/admin/commerce/payment-methods', 'Zahlungsmethoden'], ['/admin/commerce/settings', 'Firmendaten'],
-    ['/admin/system-status', 'Keine Topologie gemeldet'], ['/status', 'Gemeldete Vorfälle'],
+    ['/admin/system-status', 'Überwachte Dienste'], ['/status', 'Gemeldete Vorfälle'],
     ['/admin/moderation', 'Noch nicht mit dem Backend verbunden']
 ];
 const failures = [
@@ -51,6 +51,10 @@ export async function runReadChecks() {
         if (main.querySelector('[role="alert"]')) throw new Error(`Unexpected alert: ${route}`);
         if (document.documentElement.scrollWidth > innerWidth) throw new Error(`Horizontal overflow: ${route}`);
         if (main.querySelector('script')) throw new Error(`Injected script: ${route}`);
+        if (route === '/admin/system-status' && main.querySelectorAll('.sx-flow-service').length !== 7) throw new Error('Missing admin service diagram.');
+        if (route === '/status' && (main.querySelector('.sx-flow') || !main.querySelector('.sx-service-card') || !main.querySelector('.sx-status-rows'))) {
+            throw new Error('Public status must show the cards and list without the routing diagram.');
+        }
         if (route === '/community/skins' && main.textContent.includes(fixture.uid)) throw new Error('Public skin page leaked source UUID.');
         if (route === '/community/servers' && !main.innerText.includes('0 / 20')) throw new Error('Real zero population was lost.');
         if (route === '/admin' && ![...main.querySelectorAll('article')].find(element => element.innerText.includes('OFFENE MELDUNGEN'))?.innerText.includes('\n9\n')) throw new Error('Native report total was lost.');

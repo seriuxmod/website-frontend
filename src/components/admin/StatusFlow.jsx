@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { LuArrowLeftRight, LuGlobe2, LuInfo, LuNetwork, LuPause, LuPlay, LuWorkflow } from 'react-icons/lu';
 import { SiMongodb, SiRedis } from 'react-icons/si';
-import { coreServices } from './serviceNodes.js';
-import { monitorStatus } from './statusModel.js';
+import { coreServices } from '../../pages/status/serviceNodes.js';
+import { monitorStatus } from '../../pages/status/statusModel.js';
+import '../status/statusControls.css';
+import './statusFlow.css';
 
 const routes = { all: 'Alle Wege', eu: 'EU-Gateway', us: 'US-Gateway' };
 const gateways = [
@@ -144,7 +146,7 @@ export default function StatusFlow({ services }) {
                 </button>
             </div>
             <Diagram services={services} route={route} paused={paused} />
-            <p className="sx-flow-note"><LuInfo aria-hidden />Die Gateway-Auswahl hebt einen Weg hervor. Der Regionsfilter bestimmt, welche Messwerte du siehst.</p>
+            <p className="sx-flow-note"><LuInfo aria-hidden />Die Gateway-Auswahl hebt einen Weg hervor. Die Statuspunkte fassen die Messungen aller Regionen zusammen.</p>
         </section>
     );
 }
