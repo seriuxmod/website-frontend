@@ -14,7 +14,9 @@ const services = Object.values(modules).flatMap(module => Object.values(module).
 const params = new URLSearchParams(location.search), mode = params.get('mode') || 'ready';
 const uid = '10000000-0000-4000-8000-000000000001';
 const timestamp = { seconds: 1794218400n };
-const rights = ['forum.admin', 'store.admin', 'users.admin', 'permissions.admin', 'team.admin', 'social.admin', 'status.admin', 'moderation.admin'];
+const rights = params.get('networkRole') === 'manager' ? ['social.networks.manage']
+    : params.get('networkRole') === 'unrelated' ? ['social.servers.read']
+    : ['forum.admin', 'store.admin', 'users.admin', 'permissions.admin', 'team.admin', 'social.admin', 'status.admin', 'moderation.admin'];
 const calls = [], overrides = new Map(), streams = new Set();
 const frame = (payload, flags = 0) => { const result = new Uint8Array(payload.length + 5); result[0] = flags; new DataView(result.buffer).setUint32(1, payload.length); result.set(payload, 5); return result; };
 const response = (method, value = {}, code = 0) => new Response(new Blob([...(code ? [] : [frame(toBinary(method.output, create(method.output, value)))]),
@@ -34,6 +36,51 @@ const topic = { id: 'test-topic', forumId: node.id, title: 'Testdatensatz Thema'
 const category = { id: 'test-category', name: 'Testdatensatz Kategorie' };
 const product = { id: 'test-product', categoryId: category.id, name: 'Testdatensatz Produkt', priceCents: 199n, currency: 'EUR', description: 'Nur lokale UI-Prüfung', fields: [] };
 const publicServer = { id: 'test-server', name: 'Testdatensatz Server', address: 'play.example.invalid', category: 'Testdatensatz', supportedVersions: ['Testversion'], tags: [] };
+// Synthetic browser peer. A secret only exists in a successful create/rotate response.
+const makeNetwork = name => ({
+    integrationId: crypto.randomUUID(), ownerUserId: uid, name, clientId: 'scn_' + crypto.randomUUID().slice(0, 24),
+    status: 1, generation: crypto.randomUUID(), createdAt: timestamp, updatedAt: timestamp
+});
+const networks = mode === 'empty' ? [] : [makeNetwork('Testdatensatz Netzwerk')];
+function networkAdmin(method, request, init) {
+    if (!new Headers(init.headers).get('authorization')?.startsWith('Bearer fixture.')) return response(method, {}, 16);
+    if (!rights.some(right => right === 'social.admin' || right === 'social.networks.manage')) return response(method, {}, 7);
+    const issued = integration => response(method, { integration, clientSecret: 'scs_' + crypto.randomUUID() + 'fixture' });
+    if (method.name === 'ListIntegrations') {
+        const query = request.query.trim().toLowerCase();
+        const size = request.size || 20, offset = request.page * size;
+        if (size < 1 || size > 100 || offset < 0 || offset > 2147483647 || query.length > 100 || /\p{Cc}/u.test(query)) return response(method, {}, 3);
+        const matches = networks.filter(row => row.name.toLowerCase().includes(query)
+            || row.clientId.toLowerCase().includes(query) || row.integrationId === query);
+        return response(method, { items: matches.slice(offset, offset + size), totalElements: BigInt(matches.length) });
+    }
+    if (method.name === 'CreateIntegration') {
+        const name = request.name.trim();
+        if (name.length < 3 || name.length > 80 || /\p{Cc}/u.test(name)) return response(method, {}, 3);
+        const integration = makeNetwork(name);
+        networks.unshift(integration);
+        return issued(integration);
+    }
+    if (!request.expectedGeneration.trim()) return response(method, {}, 3);
+    const integration = networks.find(row => row.integrationId === request.integrationId);
+    if (!integration) return response(method, {}, 5);
+    if (integration.generation !== request.expectedGeneration) return response(method, {}, 10);
+    if (method.name === 'SetEnabled') {
+        if (typeof request.enabled !== 'boolean') return response(method, {}, 3);
+        const status = request.enabled ? 1 : 2;
+        if (integration.status !== status) {
+            integration.status = status;
+            integration.generation = crypto.randomUUID();
+        }
+        return response(method, integration);
+    }
+    if (method.name === 'RotateSecret') {
+        integration.generation = crypto.randomUUID();
+        integration.secretRotatedAt = timestamp;
+        return issued(integration);
+    }
+    throw new Error('Unexpected network administration method');
+}
 const blog = { id: 'test-blog', slug: 'testdatensatz', title: 'Testdatensatz Blogbeitrag', content: '<script>Testdatensatz bleibt Klartext</script>', status: 1, categories: [], tags: [], createdAt: timestamp };
 const makeToken = () => `fixture.${btoa(JSON.stringify({ sub: uid, uid, username: 'Testdatensatz', exp: Date.now()/1000 + 3600, sid: 'local-fixture-only' })).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')}.fixture`;
 sessionStorage.setItem('seriux_access_token', makeToken());
@@ -65,9 +112,10 @@ window.fetch = async (url, init = {}) => {
     if (/GetMyPartyOverview|GetMyClan/.test(method.name)) return response(method, {}, 5);
     const error = overrides.get(name) ?? (['error', 'denied'].includes(mode) && !/PresenceService|SocialFriendService|SocialChatService|SocialNotificationService|ClanPublicService|ClanService/.test(service.name) ? mode === 'error' ? 14 : 7 : 0);
     if (error) return response(method, {}, error);
-    if (mode === 'loading' && /StatusService|SkinCatalog|Store|ForumAdmin|AdminPlayer|TeamAdmin/.test(service.name)) {
+    if (mode === 'loading' && /StatusService|SkinCatalog|Store|ForumAdmin|AdminPlayer|TeamAdmin|NetworkIntegrationAdminService/.test(service.name)) {
         return new Promise((resolve, reject) => init.signal?.addEventListener('abort', () => reject(new DOMException('Fixture aborted', 'AbortError')), { once: true }));
     }
+    if (service.name === 'NetworkIntegrationAdminService') return networkAdmin(method, request, init);
     if (mode === 'empty') return response(method, {});
     if (name === 'StatusService/GetSummary') return response(method, summary);
     if (name === 'StatusService/GetStatusHistory') return response(method, { generatedAt: timestamp, bucketSeconds: request.days === 1 ? 3600 : 86400, services: [] });

@@ -151,6 +151,13 @@ export const adminNavigationGroups = [
                 permissions: ['social.parties.read']
             },
             {
+                to: '/admin/networks',
+                label: 'Servernetzwerke',
+                description: 'SocialClub freigeben und Zugangsdaten ausstellen.',
+                icon: FaCircleNodes,
+                permissions: ['social.networks.manage']
+            },
+            {
                 to: '/admin/public-servers',
                 label: 'Öffentliche Serverliste',
                 description: 'Öffentliche Minecraft-Server und deren Freigabe verwalten.',

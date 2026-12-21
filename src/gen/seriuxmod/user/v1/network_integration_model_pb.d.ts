@@ -320,6 +320,13 @@ export declare type NetworkIntegrationIdentity = Message<"seriuxmod.user.v1.Netw
    * @generated from field: bool active = 6;
    */
   active: boolean;
+
+  /**
+   * Internal assertion from Social to Auth. Legacy owner registrations default to false.
+   *
+   * @generated from field: bool online_approved = 7;
+   */
+  onlineApproved: boolean;
 };
 
 /**

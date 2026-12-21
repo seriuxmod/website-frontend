@@ -131,6 +131,7 @@ export default function App() {
                     <Route path="friends" element={<AdminSocialView module="friends" />} />
                     <Route path="clans" element={<AdminSocialView module="clans" />} />
                     <Route path="parties" element={<AdminSocialView module="parties" />} />
+                    <Route path="networks" element={<AdminSocialView module="networks" />} />
                     <Route path="public-servers" element={<AdminSocialView module="public-servers" />} />
                     <Route path="translations" element={<AdminManagementView module="translations" />} />
                     <Route path="moderation" element={<UserAdministrationView module="moderation" />} />
