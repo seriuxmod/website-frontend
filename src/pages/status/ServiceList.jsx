@@ -1,17 +1,14 @@
 import { useEffect, useState } from 'react';
-import { LuActivity, LuChevronDown, LuDatabase, LuKeyRound, LuMessagesSquare, LuRadio, LuServer,
-    LuShoppingBag, LuUser, LuUsers } from 'react-icons/lu';
+import { LuChevronDown, LuDatabase, LuServer } from 'react-icons/lu';
+import { coreServices } from './serviceNodes.js';
 import { statusApi } from '../../lib/statusAdminApi.js';
 import { historyRows } from '../../lib/statusHistory.js';
 import { availability, bucketKind, latency, monitorKey, responseTime, serviceState } from './statusModel.js';
 
 const periods = [[1, '24 Std.'], [7, '7 Tage'], [30, '30 Tage']];
 const segments = { available: 'Erreichbar', partial: 'Teilausfall', outage: 'Ausfall', maintenance: 'Nur Wartung', empty: 'Keine Daten' };
-const icons = {
-    'oauth2-server': LuKeyRound, 'user-resource-service': LuUser, 'social-resource-service': LuUsers,
-    'forum-resource-service': LuMessagesSquare, 'store-resource-service': LuShoppingBag, 'status-service': LuActivity,
-    'realtime-service': LuRadio, 'test-redis': LuDatabase
-};
+const icons = new Map(coreServices.map(node => [node.id, node.icon]));
+icons.set('test-redis', LuDatabase);
 
 function BucketTable({ buckets, title }) {
     return (
@@ -37,7 +34,7 @@ function BucketTable({ buckets, title }) {
 
 function ServiceRow({ service, row, pending, showRegion }) {
     const state = serviceState(service);
-    const Icon = icons[service.monitorId] ?? LuServer;
+    const Icon = icons.get(service.monitorId) ?? LuServer;
     const name = service.displayName || service.monitorId;
     const available = Boolean(row && (row.totals.samples || row.totals.maintenanceSamples));
     const cells = (

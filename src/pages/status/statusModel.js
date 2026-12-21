@@ -14,20 +14,9 @@ export function serviceState(service) {
     return statusPresentation(service.state);
 }
 
-// Diagram roles only. Every monitor, including unrecognised ones, belongs in the list.
-const roles = new Map([
-    ['oauth2-server', 'auth'],
-    ['user-resource-service', 'platform'],
-    ['forum-resource-service', 'platform'],
-    ['social-resource-service', 'platform'],
-    ['store-resource-service', 'platform'],
-    ['status-service', 'platform'],
-    ['realtime-service', 'realtime'],
-    ['test-redis', 'redis']
-]);
-
-export function roleStatus(services, role) {
-    const targets = services.filter(service => roles.get(service.monitorId) === role);
+// Combine only the same monitored service across the selected regions.
+export function monitorStatus(services, monitorId) {
+    const targets = services.filter(service => service.monitorId === monitorId);
     if (!targets.length) return null;
     const states = targets.map(serviceState);
     if (states.every(state => state.label === states[0].label)) return states[0];

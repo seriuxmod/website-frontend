@@ -4,15 +4,16 @@ import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
-import { availability, bucketKind, latency, responseTime, roleStatus, serviceState } from '../src/pages/status/statusModel.js';
+import { availability, bucketKind, latency, responseTime, monitorStatus, serviceState } from '../src/pages/status/statusModel.js';
 
-let server, ServiceRows, StatusFlow;
+let server, ServiceRows, ServiceCards, StatusFlow;
 before(async () => {
     server = await createServer({
         root: fileURLToPath(new URL('../', import.meta.url)),
         logLevel: 'silent', server: { middlewareMode: true, watch: null, ws: false }
     });
     ({ ServiceRows } = await server.ssrLoadModule('/src/pages/status/ServiceList.jsx'));
+    ({ default: ServiceCards } = await server.ssrLoadModule('/src/pages/status/ServiceCards.jsx'));
     ({ default: StatusFlow } = await server.ssrLoadModule('/src/pages/status/StatusFlow.jsx'));
 });
 after(async () => { await server?.close(); });
@@ -21,16 +22,37 @@ const user = { monitorId: 'user-resource-service', regionId: 'region-a', state: 
 const store = { monitorId: 'store-resource-service', regionId: 'region-a', state: 'DOWN', responseTimeMs: 0, displayName: 'Store Service' };
 const render = (component, props) => renderToStaticMarkup(React.createElement(component, props));
 
-test('routing marks only monitored destinations and retains partial outages', () => {
-    assert.equal(roleStatus([user], 'router'), null);
-    assert.equal(roleStatus([user], 'redis'), null);
-    assert.equal(roleStatus([user], 'platform').label, 'Online');
-    assert.equal(roleStatus([user, store], 'platform').label, 'Eingeschränkt');
-    assert.equal(roleStatus([store], 'platform').label, 'Offline');
-    assert.equal(roleStatus([user, { ...store, state: 'MAINTENANCE' }], 'platform').label, 'Wartung');
-    const flow = render(StatusFlow, { services: [user, store] });
-    assert.match(flow, /Website.*Launcher &amp; Client.*SeriuxMod.*API-Gateway.*Kerndienste.*Eingeschränkt/s);
-    assert.doesNotMatch(flow, /Docker|Replikat|Online|Swarm/);
+test('planned routes keep seven separate service states and unmonitored infrastructure neutral', () => {
+    const services = [user, store, { ...user, monitorId: 'test-redis' }];
+    const flow = render(StatusFlow, { services });
+    assert.match(flow, /Geplanter Datenfluss.*Internet-Anfragen.*Loadbalancer.*EU-API-Gateway.*US-API-Gateway.*MongoDB.*Redis/s);
+    const names = ['Authentication', 'User', 'Forum', 'Social', 'Store', 'Status', 'Realtime'];
+    assert.equal(flow.match(/sx-flow-service"/g)?.length, names.length);
+    for (const name of names) assert.ok(flow.includes('>' + name + '-Service<'));
+    assert.match(flow, /User-Service.*Online.*Store-Service.*Offline.*Redis.*Online/s);
+    assert.equal(flow.match(/data-tone=/g)?.length, 3);
+    assert.doesNotMatch(flow, /Docker|Replikat|Swarm|Launcher/);
+    assert.doesNotMatch(render(StatusFlow, { services: [] }), /data-tone=|Online|Offline/);
+});
+
+test('one service can have a partial outage across regions without affecting other services', () => {
+    const other = { ...user, regionId: 'region-b', state: 'DOWN' };
+    assert.equal(monitorStatus([user], 'test-redis'), null);
+    assert.equal(monitorStatus([user, store], user.monitorId).label, 'Online');
+    assert.equal(monitorStatus([user, store], store.monitorId).label, 'Offline');
+    assert.equal(monitorStatus([user, other, store], user.monitorId).label, 'Eingeschränkt');
+    assert.equal(monitorStatus([user, { ...other, state: 'MAINTENANCE' }], user.monitorId).label, 'Wartung');
+});
+
+test('cards show only real monitors with regional names, state and measured response time', () => {
+    const other = { ...user, regionId: 'region-b', state: 'MAINTENANCE', desiredReplicas: 124 };
+    assert.equal(render(ServiceCards, { services: [] }), '');
+    const cards = render(ServiceCards, { services: [user, store, other] });
+    assert.equal(cards.match(/class="sx-service-card"/g)?.length, 3);
+    assert.match(cards, /User Service.*region-a.*Online.*0 ms.*Store Service.*Offline.*—.*region-b.*Wartung.*—/s);
+    assert.equal(cards.match(/0 ms/g)?.length, 1);
+    assert.doesNotMatch(cards, /124|Replikat|Docker/);
+    assert.doesNotMatch(render(ServiceCards, { services: [user] }), /region-a/);
 });
 
 test('missing or paused monitors never become a 0 ms response', () => {

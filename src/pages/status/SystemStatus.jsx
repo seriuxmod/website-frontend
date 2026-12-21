@@ -7,6 +7,7 @@ import { statusPresentation } from '../../lib/statusPresentation.js';
 import usePageTitle from '../../hooks/usePageTitle.js';
 import MaintenanceNotice from '../../components/status/MaintenanceNotice.jsx';
 import StatusFlow from './StatusFlow.jsx';
+import ServiceCards from './ServiceCards.jsx';
 import ServiceList from './ServiceList.jsx';
 import './status.css';
 
@@ -116,6 +117,7 @@ export default function SystemStatus() {
                                 {maintenance.map(item => <MaintenanceNotice key={item.id} item={item} />)}
                             </section>
                         )}
+                        <ServiceCards services={services} />
                         <ServiceList services={services} regionId={regionId} updatedAt={displayed.generatedAt} />
                         <section className="sx-status-incidents" aria-label="Gemeldete Vorfälle">
                             <h2>Gemeldete Vorfälle</h2>
