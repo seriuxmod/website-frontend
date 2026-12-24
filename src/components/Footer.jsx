@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiArrowUp, FiArrowUpRight, FiDatabase, FiGithub, FiLayers, FiUsers } from 'react-icons/fi';
+import { getCommunityStats } from '../lib/grpc/identityClients.js';
 import { statusApi } from '../lib/statusAdminApi.js';
 import { statusPresentation } from '../lib/statusPresentation.js';
 import './footer.css';
@@ -84,34 +85,40 @@ const when = new Intl.DateTimeFormat('de-DE', {
 });
 const integer = new Intl.NumberFormat('de-DE');
 
-// This timestamped snapshot contains only two aggregate counts. No admin RPCs
-// or database access from the browser, including during local development.
 function DatabaseStats() {
     const [stats, setStats] = useState(null);
+    const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
+
     useEffect(() => {
         const controller = new AbortController();
-        const signal = controller.signal;
-        setStats(null);
-        fetch('/community-stats.json', { cache: 'no-cache', signal })
-            .then((response) => {
-                if (!response.ok) throw new Error('Datenbankstatistik nicht verfügbar');
-                return response.json();
-            })
-            .then(({ profiles, textures, asOf }) => {
-                if (
-                    ![profiles, textures].every((n) => Number.isSafeInteger(n) && n >= 0) ||
-                    typeof asOf !== 'string' ||
-                    !Number.isFinite(Date.parse(asOf))
-                ) {
-                    throw new Error('Ungültiger Datenstand');
-                }
-                if (!signal.aborted) setStats({ profiles, textures, asOf });
-            })
-            .catch(() => {
-                if (!signal.aborted) setStats(false);
-            });
-        return () => controller.abort();
+        const { signal } = controller;
+        let timer;
+        let loading = false;
+
+        async function refresh() {
+            clearTimeout(timer);
+            if (document.hidden || loading) return;
+            loading = true;
+            setFailed(false);
+            try {
+                const snapshot = await getCommunityStats(signal);
+                if (!signal.aborted) setStats(snapshot);
+            } catch {
+                if (!signal.aborted) setFailed(true);
+            } finally {
+                loading = false;
+                if (!signal.aborted && !document.hidden) timer = setTimeout(refresh, 60_000);
+            }
+        }
+
+        document.addEventListener('visibilitychange', refresh);
+        refresh();
+        return () => {
+            document.removeEventListener('visibilitychange', refresh);
+            clearTimeout(timer);
+            controller.abort();
+        };
     }, [attempt]);
 
     return (
@@ -121,8 +128,12 @@ function DatabaseStats() {
                 <div>
                     <h2>Datenbank</h2>
                     {stats && <time dateTime={stats.asOf}>Stand {when.format(new Date(stats.asOf))} Uhr</time>}
-                    {stats === null && <span role="status">Zahlen werden geladen …</span>}
-                    {stats === false && <span role="status">Zahlen nicht verfügbar</span>}
+                    {!stats && !failed && <span role="status">Zahlen werden geladen …</span>}
+                    {failed && (
+                        <span role="status">
+                            {stats ? 'Aktualisierung fehlgeschlagen' : 'Zahlen nicht verfügbar'}
+                        </span>
+                    )}
                 </div>
             </div>
             {stats && (
@@ -130,20 +141,20 @@ function DatabaseStats() {
                     <div>
                         <dt>
                             <FiUsers aria-hidden />
-                            {stats.profiles === 1 ? 'Spielerprofil' : 'Spielerprofile'}
+                            {stats.profiles === 1n ? 'Spielerprofil' : 'Spielerprofile'}
                         </dt>
                         <dd>{integer.format(stats.profiles)}</dd>
                     </div>
                     <div>
                         <dt>
                             <FiLayers aria-hidden />
-                            {stats.textures === 1 ? 'Einzigartige Skin-Textur' : 'Einzigartige Skin-Texturen'}
+                            {stats.textures === 1n ? 'Einzigartige Skin-Textur' : 'Einzigartige Skin-Texturen'}
                         </dt>
                         <dd>{integer.format(stats.textures)}</dd>
                     </div>
                 </dl>
             )}
-            {stats === false && (
+            {failed && (
                 <button
                     type="button"
                     className="sx-btn sx-btn--secondary sx-btn--sm"

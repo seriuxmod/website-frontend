@@ -1,6 +1,7 @@
 import { createClient, Code, ConnectError } from '@connectrpc/connect';
 import { createGrpcWebTransport } from '@connectrpc/connect-web';
 import { authenticatedFetch } from '../auth.js';
+import { CommunityStatsService } from '../../gen/seriuxmod/user/v1/community_stats_service_pb.js';
 import { PublicUserService } from '../../gen/seriuxmod/user/v1/public_user_service_pb.js';
 import { PermissionService } from '../../gen/seriuxmod/user/v1/permission_service_pb.js';
 import { AccountSecurityService } from '../../gen/seriuxmod/user/v1/account_security_service_pb.js';
@@ -11,6 +12,14 @@ const privateTransport = createGrpcWebTransport({ baseUrl, defaultTimeoutMs: 150
     fetch: (input, init) => authenticatedFetch(input, { ...init, credentials: 'omit' }) });
 const publicTransport = createGrpcWebTransport({ baseUrl, defaultTimeoutMs: 15000,
     fetch: (input, init) => fetch(input, { ...init, credentials: 'omit' }) });
+
+const communityStats = createClient(CommunityStatsService, publicTransport);
+
+export async function getCommunityStats(signal) {
+    const { profiles, textures, asOf } = await communityStats.getCommunityStats({}, { signal });
+    if (!asOf || profiles < 0n || textures < 0n) throw new Error('Ungültiger Datenstand');
+    return { profiles, textures, asOf: dateValue(asOf) };
+}
 
 export const publicUsers = createClient(PublicUserService, publicTransport);
 export const permissions = createClient(PermissionService, privateTransport);
